@@ -26,3 +26,20 @@ sequenceDiagram
 **Read back the result.** Validate input, check for an existing save, and write under the selected DID. If the write outcome is uncertain, reconcile the original target before retrying. Read the returned record and compare the URL and owner. Test missing consent, a token issued for another audience, and a removed Space member. Each should fail at the corresponding boundary without disclosing private records.
 
 For durable sign-in, keep the original client credential, restart the broker, force an upstream refresh, and read the same record again. Revoke the connector grant and repeat after another restart. Check the browser session separately. A fresh login skips the restore path. Run this first with disposable credentials, then against the provider whose renewal behavior you intend to support.
+
+## Choose OAuth session lifetimes
+
+Ask the builder: **“If someone connects on Friday and their agent runs a task next week, should it work without asking them to sign in again?”** Decide separately how long the browser stays signed in and how long the agent can act after the browser closes. Put those durations, what resets each clock, and how to disconnect on the landing page.
+
+| Connection | Suggested starting policy for a personal app |
+| --- | --- |
+| Person → web app | Remember the browser for up to 30 days on a trusted device, subject to the downstream grant. Store an opaque session ID in a Secure, HttpOnly cookie and enforce the same expiry server-side. Offer explicit sign-out. |
+| Agent client → MCP | Aim for at least a month between consent prompts for ongoing work. One concrete policy is a 30-day inactivity window with a 90-day absolute cap. Successful authorized use can advance the idle deadline; renewal stays within the original cap. Let the person disconnect each agent independently. |
+| MCP access token | One hour is a useful starting point when you control the issuer. The client renews with its refresh credential and uses the new token on the next call. Token expiry ordinarily needs no human interaction. |
+| App → atproto PDS | The upstream issuer sets token and session lifetimes. Declare refresh support in client metadata, retain the DPoP-bound session and use the SDK to renew. A supported confidential client can qualify for a longer session. Record what the actual provider grants. |
+
+These are kit design defaults. **What you can promise is the period for which every required grant can still renew.** Projects, for example, configures a seven-day browser cap and a 30-day connector cap. In the Tabhoard prototype the login transaction gets ten minutes, the single-use code two minutes, the MCP token one hour, and the connector grant 30 days. Its in-memory stores mean a restart requires reconnection. The ten-minute clock measures time to finish connecting. [AT Protocol session lifetime](https://atproto.com/specs/oauth#tokens-and-session-lifetime) · [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+
+**Make the policy survive deployment.** Keep encrypted downstream session material and the DPoP key in durable server storage. Persist each grant's actor, resource, scopes, expiry and revocation state. Serialize refresh per session and commit the rotated credentials atomically so overlapping jobs or replicas cannot consume the same refresh token twice. Browser sign-out should end that browser session. Provide a separate control for disconnecting the agent and document what happens to any shared downstream session.
+
+**Verify the clocks without waiting a month.** With a disposable account and a controllable clock, advance past access-token expiry, restart, and run the same authorized tool using the original client connection. It should renew silently. Repeat at the idle and absolute deadlines, after upstream revocation, and after the user disconnects. Verify the agent gets a clear reconnect instruction when renewal has ended and that other sessions retain their intended access. Confirm the behavior with each supported client and issuer before advertising a duration.

@@ -29,6 +29,7 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
 | Give people a view, list a public app, or distribute a private one | [Publish and connect](guides/discovery.md) |
+| Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
 
 ## Examples by app
 

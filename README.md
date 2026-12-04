@@ -15,7 +15,7 @@ flowchart LR
   View -->|shows result| Person
 ```
 
-For example, ask an agent to save an article and a book. Each save can use the vocabulary of an existing app. A single page can read both kinds of record. [Follow the two saves](guides/public-saves.md).
+The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to save an article and a book. Each save can use the vocabulary of an existing app. A single page can read both kinds of record. [Follow the two saves](guides/public-saves.md).
 
 ## Build an agent app
 
@@ -27,4 +27,20 @@ For example, ask an agent to save an article and a book. Each save can use the v
 | Model an action using existing apps' records | [Trace a public save](guides/public-saves.md) |
 | Define, validate, publish, and resolve a record schema | [Work with Lexicons](guides/lexicons.md) |
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
-| Give people a view, list a public app, or distribute a private one | [Publish and connect](guides/discovery.md) |
+| Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
+| Publish an app with a community app profile or distribute it privately | [Publish and connect](guides/discovery.md) |
+| Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
+| Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
+
+## Examples by app
+
+Start with the row that matches the action you want an agent to take. The case studies explain the data model, trace one operation, and identify a check you can repeat.
+
+| App | Pattern to borrow | Public source |
+| --- | --- | --- |
+| [Tabhoard](guides/public-saves.md) · building | Combine public saves from two native collections in one view | [tabhoard](https://github.com/brittanyellich/tabhoard) · [landing page](https://tabhoard.at/) |
+| [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) |
+| [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | [Public Spaces guide](https://crate.social/docs/spaces) · standalone source link pending |
+| [Chat](examples/chat.md) · building | Attribute human and agent messages in a member-only conversation | [Group Chat PDS and MCP integration](https://github.com/brittanyellich/vlpds) |
+| [Collective book clubs](examples/book-club.md) | Scope a shared reading app to a group | [collective-social](https://github.com/brittanyellich/collective-social) |
+| [Family photos](examples/family-photos.md) · fictional | Distribute an app by invitation and protect original media | Design exercise |

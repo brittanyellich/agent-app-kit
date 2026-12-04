@@ -24,3 +24,28 @@ sequenceDiagram
 **MCP to atproto.** Establish the downstream session through atproto OAuth, with consent for the necessary collection and action. During account linking, bind the OAuth transaction to the signed-in MCP principal. On callback, store the verified atproto DID and session reference against that principal. Resolve the binding server-side for each call and reject a mismatched destination or missing grant. Use the SDK's session and DPoP handling for the PDS request. An MCP access token is intended for the MCP resource. Keep credentials server-side and use the downstream grant associated with the authenticated actor. In a Space, verify the destination, effective membership and allowed operation. [AT Protocol OAuth](https://atproto.com/specs/oauth) · [Shared board rehearsal](access.md)
 
 **Read back the result.** Validate input, check for an existing save, and write under the selected DID. If the write outcome is uncertain, reconcile the original target before retrying. Read the returned record and compare the URL and owner. Test missing consent, a token issued for another audience, and a removed Space member. Each should fail at the corresponding boundary without disclosing private records.
+
+For durable sign-in, keep the original client credential, restart the broker, force an upstream refresh, and read the same record again. Revoke the connector grant and repeat after another restart. Check the browser session separately. A fresh login skips the restore path. Run this first with disposable credentials, then against the provider whose renewal behavior you intend to support.
+
+## Choose OAuth session lifetimes
+
+Ask the builder: **“If someone connects on Friday and their agent runs a task next week, should it work without asking them to sign in again?”** Decide separately how long the browser stays signed in and how long the agent can act after the browser closes. Put those durations, what resets each clock, and how to disconnect on the landing page.
+
+| Connection | Suggested starting policy for a personal app |
+| --- | --- |
+| Person → web app | Remember the browser for up to 30 days on a trusted device, subject to the downstream grant. Store an opaque session ID in a Secure, HttpOnly cookie and enforce the same expiry server-side. Offer explicit sign-out. |
+| Agent client → MCP | Aim for at least a month between consent prompts for ongoing work. One concrete policy is a 30-day inactivity window with a 90-day absolute cap. Successful authorized use can advance the idle deadline; renewal stays within the original cap. Let the person disconnect each agent independently. |
+| MCP access token | One hour is a useful starting point when you control the issuer. The client renews with its refresh credential and uses the new token on the next call. Token expiry ordinarily needs no human interaction. |
+| App → atproto PDS | The upstream issuer sets token and session lifetimes. Declare refresh support in client metadata, retain the DPoP-bound session and use the SDK to renew. A supported confidential client can qualify for a longer session. Record what the actual provider grants. |
+
+These are kit design defaults. **What you can promise is the period for which every required grant can still renew.** Projects, for example, configures a seven-day browser cap and a 30-day connector cap. Tabhoard illustrates a different policy: short-lived MCP access with a fixed window for renewal. [See the Tabhoard grant walkthrough](public-saves.md#what-the-user-authorizes). [AT Protocol session lifetime](https://atproto.com/specs/oauth#tokens-and-session-lifetime) · [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+
+**Make the policy survive deployment.** Keep encrypted downstream session material and the DPoP key in durable server storage. Persist each grant's actor, resource, scopes, expiry and revocation state. Serialize refresh per session and commit the rotated credentials atomically so overlapping jobs or replicas cannot consume the same refresh token twice. Browser sign-out should end that browser session. Provide a separate control for disconnecting the agent and document what happens to any shared downstream session.
+
+**Verify the clocks without waiting a month.** With a disposable account and a controllable clock, advance past access-token expiry, restart, and run the same authorized tool using the original client connection. It should renew silently. Repeat at the idle and absolute deadlines, after upstream revocation, and after the user disconnects. Verify the agent gets a clear reconnect instruction when renewal has ended and that other sessions retain their intended access. Confirm the behavior with each supported client and issuer before advertising a duration.
+
+### When the website needs a login
+
+A public read-only page can load public records without creating a session. For a website with personal or write actions, start atproto OAuth when the person chooses **Sign in**. On callback, verify the DID, store the downstream session on the server, and give the browser an opaque cookie tied to that account. Request the scopes needed by the website's own actions. Publish the browser session's idle and absolute deadlines and the effect of signing out.
+
+If the person later chooses **Connect my agent**, authorize that MCP client separately for the MCP resource and show the account and permissions being granted. A returning browser session can identify the person during consent. Browser sign-in alone does not grant the connector access. Test signing out of the website, disconnecting one agent, and revoking upstream consent as three distinct events.

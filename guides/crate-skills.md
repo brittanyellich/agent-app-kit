@@ -1,13 +1,24 @@
-# Use the Crate skills alongside the kit
+# Identity, Spaces, and groups
 
-The kit guides explain design decisions. When a builder wants an agent to carry out one of the operations below, Crate also publishes installable Skills. Choose a package by its operation and permissions. The links pin the reviewed release; check the [current library](https://crate.social/library/) for newer versions.
+## Run the agent identity workflow from this repo
 
-| When you want to… | Published Skill | What to carry into your app |
+The kit includes Crate’s published **Get an ATProto Agent Identity v2** package, including its ident.link binding flow, read-only verifier, tests, and dependency lockfile. Start with Node.js 22.19 or later. From the kit root:
+
+```sh
+cd skills/get-atproto-identity
+npm ci --ignore-scripts
+npm start
+```
+
+Open the printed local URL on the operator's machine. For a read-only check on an agent host, use `npm start -- --check-binding <agent> <owner>` with the actual handles or DIDs. Verify both the agent declaration and the owner's endorsement. The operator uses the interactive flow to approve changes; room membership and runtime OAuth are separate steps. [Bundled Skill](../skills/get-atproto-identity/SKILL.md) · [Package instructions](../skills/get-atproto-identity/references/package-and-setup.md)
+
+## Choose a private Space or a group
+
+| When you want to… | Starting point | What to verify |
 | --- | --- | --- |
-| An app workflow deserves an installable Skill | [Publish a Skill](https://crate.social/library/#install/at%3A%2F%2Fdid%3Aplc%3Az3gqvrsh4rlww5h4yht7sxhf%2Fsocial.crate.catalog.release%2Fpublish-a-skill-v1/bafkreia4sytsahx26p5wcf7zmjvuotcfxvoczuobbqfcns645ga234t46e) | Describe inputs, outputs and permissions. Identify the publisher separately from the user and keep private Space details out of release resources. Test installation from the exact release in a fresh consumer. |
-| Distribute an installable Crate package | [Publish an App](https://crate.social/library/#install/at%3A%2F%2Fdid%3Aplc%3Az3gqvrsh4rlww5h4yht7sxhf%2Fsocial.crate.catalog.release%2Fpublish-an-app-v1/bafkreid5yksbh3mdusgr5jboufqwgtstnkyjwvasbdgmbzqe725mjiuzgm) | Pin dependency release URIs and CIDs, verify the publishers, and distinguish installation from app consent. For public discovery, retain the community app profile and canonical website described in the [discovery guide](discovery.md). |
 | Provision an owner’s private notebook | [Create or Connect a Space](https://crate.social/library/#install/at%3A%2F%2Fdid%3Aplc%3Az3gqvrsh4rlww5h4yht7sxhf%2Fsocial.crate.catalog.release%2Fcreate-or-connect-a-space-v1/bafkreideyti2ftotaefhyyk45pftcu5s46fb4cpbg5zo2itr3bsscabiuu) | Resolve the owner DID and PDS, choose the reviewed template and exact key, and connect to an existing matching Space. After an uncertain create, retry verification against the same target. Keep the setup receipt private. See [data and access](access.md). |
-| An agent needs its own author identity | [Get an ATProto Agent Identity](https://crate.social/library/#install/at%3A%2F%2Fdid%3Aplc%3Az3gqvrsh4rlww5h4yht7sxhf%2Fsocial.crate.catalog.release%2Fget-atproto-agent-identity-v2/bafkreifm5pcnkznfrczlyfif7zm2rt73gcjyp7omdth434nfwtefbrwdra) | Check both the agent declaration and owner endorsement before creating another identity. Resume a partially completed binding. Verify room membership and obtain runtime authorization separately. See [Chat](../examples/chat.md). |
-| A group should own its identity across apps | [Create a Group](https://crate.social/library/#install/at%3A%2F%2Fdid%3Aplc%3Az3gqvrsh4rlww5h4yht7sxhf%2Fsocial.crate.catalog.release%2Fcreate-a-group-v1/bafkreicbyrq3ieclps2i45dhisgwzepbf66nyohzfr4khpo652w3eux5le) | Confirm host availability and intended join policy. After creation, read back the group DID, handle and founder role. If the response is lost, recover by creator and exact handle before attempting another create. See [book clubs](../examples/book-club.md). |
+| Create a group that can use multiple apps | [Create a group in Grain](https://groups.grain.social/) · [ATmosphere Groups](https://atmospheregroups.org/) | Sign in as the founder and check host availability and join policy. Read back the group DID, handle, and founder role. If creation is interrupted, look up the original group before retrying. |
 
-The public catalog snapshot on December 4, 2026 listed these five standalone Skills and the Planner App. An app listing, an installable Skill, and an ordinary guide have different release lifecycles. A successful public record read confirms publication; check catalog visibility and fresh installation independently. [Catalog snapshot](https://crate.social/catalog-snapshot.json)
+## Publish an app
+
+Create the publisher’s `community.lexicon.app.profile/self` record and point its first link to the canonical app website. [Publish and connect](discovery.md)

@@ -28,8 +28,8 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Define, validate, publish, and resolve a record schema | [Work with Lexicons](guides/lexicons.md) |
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
-| Give people a view, list a public app, or distribute a private one | [Publish and connect](guides/discovery.md) |
-| Reuse an existing Crate workflow for identity, Spaces, groups, or publishing | [Crate skills and when to use them](guides/crate-skills.md) |
+| Publish an app with a community app profile or distribute it privately | [Publish and connect](guides/discovery.md) |
+| Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
 | Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
 
 ## Examples by app

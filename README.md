@@ -36,11 +36,11 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 
 Start with the row that matches the action you want an agent to take. The case studies explain the data model, trace one operation, and identify a check you can repeat.
 
-| App | Pattern to borrow | Public source |
-| --- | --- | --- |
-| [Tabhoard](guides/public-saves.md) · building | Combine public saves from two native collections in one view | [tabhoard](https://github.com/brittanyellich/tabhoard) · [landing page](https://tabhoard.at/) |
-| [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) |
-| [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | [Public Spaces guide](https://crate.social/docs/spaces) · standalone source link pending |
-| [Chat](examples/chat.md) · building | Attribute human and agent messages in a member-only conversation | [Group Chat PDS and MCP integration](https://github.com/brittanyellich/vlpds) |
-| [Collective book clubs](examples/book-club.md) | Scope a shared reading app to a group | [collective-social](https://github.com/brittanyellich/collective-social) |
-| [Family photos](examples/family-photos.md) · fictional | Distribute an app by invitation and protect original media | Design exercise |
+| App | Pattern to borrow | GitHub repository | Public app URL |
+| --- | --- | --- | --- |
+| [Tabhoard](guides/public-saves.md) | Combine public saves from two native collections in one view | [tabhoard](https://github.com/brittanyellich/tabhoard) | [tabhoard.at](https://tabhoard.at/) |
+| [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) | [planner.crate.social](https://planner.crate.social/) |
+| [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | Pending | Pending |
+| [Group Chat](examples/chat.md) · building | Attribute human and agent messages in a member-only conversation | [vlpds (PDS and MCP integration)](https://github.com/brittanyellich/vlpds) | [chat.crate.social](https://chat.crate.social/) |
+| [Collective book clubs](examples/book-club.md) | Scope a shared reading app to a group | [collective-social](https://github.com/brittanyellich/collective-social) | Local preview |
+| [Family photos](examples/family-photos.md) · fictional | Distribute an app by invitation and protect original media | — | — |

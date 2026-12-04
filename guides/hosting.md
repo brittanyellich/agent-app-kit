@@ -16,6 +16,25 @@ Choose a host that can run your app's runtime, serve a stable HTTPS origin, keep
 
 The [Tabhoard source](https://github.com/brittanyellich/tabhoard) includes the app. Its hosting handoff describes a release being prepared; use the deployment revision containing `wrangler.jsonc`, `Dockerfile`, and `cloudflare/worker.js` together. The [grant walkthrough](public-saves.md#what-the-user-authorizes) explains which state needs to survive.
 
+## Optional: host login and OAuth state
+
+A signed-out public view can serve reads without a login database. If the website signs people in, keep an opaque cookie in the browser and store the account binding and session expiry on the server. If an agent needs to act tomorrow or after a deploy, its connector grant and the downstream PDS session also need durable storage. Use a separate session for each browser or connector that should be independently disconnectable.
+
+Tabhoard routes private state operations through the Worker to a SQLite-backed Durable Object. Its release configuration gives different data different lifetimes:
+
+| Stored item | Tabhoard release setting | When to remove or replace it |
+| --- | --- | --- |
+| Pending login / OAuth state | 10 minutes | Consume on callback or expire the abandoned flow. |
+| Authorization code | 2 minutes | Consume atomically on first exchange. |
+| MCP access token | 15 minutes | Reject at expiry. A connected client can request a replacement. |
+| MCP refresh credential | Rotation within 45 days from initial code exchange | Consume each refresh token once. Keep the original renewal deadline; disconnect should end renewal. |
+| Registered MCP client metadata | 90 days in the store | This identifies client software; registration alone grants no account access. |
+| Downstream PDS session material | 100 days from the latest store write | The issuer can expire or revoke the grant earlier. Delete unusable sessions once any dependent connections have been reconciled. |
+
+A website that needs its own persistent browser login can start with a **30-day maximum on a trusted device** and offer explicit sign-out. Tabhoard's public view has no such login. Keep signing keys in managed secrets across releases; plan their rotation separately from session expiry. [Choosing browser and connector lifetimes](mcp.md#choose-oauth-session-lifetimes)
+
+**Expiry and deletion are different promises.** Tabhoard checks expiry on reads and removes expired rows during later writes. An idle store can therefore retain expired bytes after access has ended. If you promise deletion within a specific time, schedule cleanup and account for backup retention. Test an expired credential, a disconnect, and a container restart with the original connection.
+
 ## Run the Cloudflare deployment
 
 1. **Select the target.** Use a Cloudflare account with Containers enabled, a running Docker engine, and a compatible Wrangler CLI. Run `wrangler whoami` and compare the account with the deployment target. Inspect the configuration for Worker name, container class and image, Durable Object bindings, secret names and `APP_ORIGIN`. Give staging its own names, state and secrets. Enable any paid service only within the agreed deployment scope. [Cloudflare Containers setup](https://developers.cloudflare.com/containers/get-started/)

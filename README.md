@@ -1,0 +1,30 @@
+# Agent App Kit
+
+> Read this kit and help me design my app. Ask me what you need to know before choosing where the data lives or whose identity writes it.
+
+## Understand an agent app
+
+An **agent app** is an app whose capabilities a person can use through an agent. In this kit, atproto holds the app data. A Lexicon describes the shape and meaning of a record. A Model Context Protocol (MCP) server gives an agent tools to work with those records. An optional AppView reads records and presents them to people.
+
+```mermaid
+flowchart LR
+  Person -->|asks| Agent
+  Agent -->|calls a tool| MCP[MCP server]
+  MCP -->|authorized operation| Data[atproto repo or Space]
+  Data -->|records visible to the reader| View[Optional AppView]
+  View -->|shows result| Person
+```
+
+For example, ask an agent to save an article and a book. Each save can use the vocabulary of an existing app. A single page can read both kinds of record. [Follow the two saves](guides/public-saves.md).
+
+## Build an agent app
+
+**Tell me one thing someone should be able to do with this app.** If you're the agent reading this, start there. Ask who may discover the app, who may read and write that item, and whose identity acts. Wait for answers before choosing storage. Then describe one action from intent to readback, name the permissions it needs, and use the relevant guides below.
+
+| When you need to… | Read |
+| --- | --- |
+| Choose public records or a Space and identify participants | [Design data and access](guides/access.md) |
+| Model an action using existing apps' records | [Trace a public save](guides/public-saves.md) |
+| Define, validate, publish, and resolve a record schema | [Work with Lexicons](guides/lexicons.md) |
+| Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
+| Give people a view, list a public app, or distribute a private one | [Publish and connect](guides/discovery.md) |

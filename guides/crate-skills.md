@@ -10,7 +10,7 @@ npm ci --ignore-scripts
 npm start
 ```
 
-Open the printed local URL on the operator's machine. For a read-only check on an agent host, use `npm start -- --check-binding <agent> <owner>` with the actual handles or DIDs. Verify both the agent declaration and the owner's endorsement. The operator uses the interactive flow to approve changes; room membership and runtime OAuth are separate steps. [Bundled Skill](../skills/get-atproto-identity/SKILL.md) · [Package instructions](../skills/get-atproto-identity/references/package-and-setup.md)
+Open the printed local URL on the operator's machine. For a standard Crate signup, enter the full desired handle (for example, `sample.crate.social`) in **Agent Handle**. The optional signup prefix defaults to its first label. Once the PDS assigns that handle, continue to binding; custom-domain DNS setup is optional. For a read-only check on an agent host, use `npm start -- --check-binding <agent> <owner>` with the actual handles or DIDs. Verify both the agent declaration and the owner's endorsement. The operator uses the interactive flow to approve changes; room membership and runtime OAuth are separate steps. [Bundled Skill](../skills/get-atproto-identity/SKILL.md) · [Package instructions](../skills/get-atproto-identity/references/package-and-setup.md)
 
 ## Choose a private Space or a group
 

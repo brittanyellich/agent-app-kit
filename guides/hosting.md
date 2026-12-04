@@ -14,7 +14,7 @@ Choose a host that can run your app's runtime, serve a stable HTTPS origin, keep
 | State across releases | A private SQLite-backed Durable Object stores OAuth registrations, codes, grants and PDS sessions. It consumes a single-use credential in one database operation. | Use persistent storage with atomic consumption and expiry. Keep it through app restarts and deploys. |
 | Stable OAuth identity | The app uses its canonical origin and a confidential-client signing key stored as a Worker secret. It exposes the public verification key. | Persist the signing key in the host's secret manager. Configure issuer, client metadata and callbacks for the same origin. |
 
-The [Tabhoard source](https://github.com/brittanyellich/tabhoard) includes the app. Its hosting handoff describes a release being prepared; use the deployment revision containing `wrangler.jsonc`, `Dockerfile`, and `cloudflare/worker.js` together. The [grant walkthrough](public-saves.md#what-the-user-authorizes) explains which state needs to survive.
+The [Tabhoard source](https://github.com/brittanyellich/tabhoard) includes the app. Its [production workflow](https://github.com/brittanyellich/tabhoard/blob/main/.github/workflows/deploy.yml) tests pull requests, deploys pushes to main, and checks the canonical origin. Use `wrangler.jsonc`, `Dockerfile`, and `cloudflare/worker.js` together. The [grant walkthrough](public-saves.md#what-the-user-authorizes) explains which state needs to survive.
 
 ## Optional: host login and OAuth state
 

@@ -28,3 +28,16 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Define, validate, publish, and resolve a record schema | [Work with Lexicons](guides/lexicons.md) |
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
 | Give people a view, list a public app, or distribute a private one | [Publish and connect](guides/discovery.md) |
+
+## Examples by app
+
+Start with the row that matches the action you want an agent to take. The case studies explain the data model, trace one operation, and identify a check you can repeat.
+
+| App | Pattern to borrow | Public source |
+| --- | --- | --- |
+| [Tabhoard](guides/public-saves.md) · building | Combine public saves from two native collections in one view | [App landing page](https://tabhoard.at/) · repository link pending |
+| [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) |
+| [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | [Public Spaces guide](https://crate.social/docs/spaces) · standalone source link pending |
+| [Chat](examples/chat.md) · building | Attribute human and agent messages in a member-only conversation | Repository link pending |
+| [Collective book clubs](examples/book-club.md) | Scope a shared reading app to a group | [collective-social](https://github.com/brittanyellich/collective-social) |
+| [Family photos](examples/family-photos.md) · fictional | Distribute an app by invitation and protect original media | Design exercise |

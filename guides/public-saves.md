@@ -14,3 +14,15 @@ A page showing *all* native saves can discover them by collection. A page showin
 [Tabhoard](https://tabhoard.at/) uses the all-native-saves approach. Its signed-out page at `/u/{did}` reads the user's PDS on demand, including Semble URL cards and BookHive books currently marked Want to Read. An existing reviewed book retains its original record and can therefore stay off the page. The MCP tools are `save_url` and `save_book`. Each create uses the observed repo commit as a precondition and rescans after a conflict or uncertain response.
 
 The app handoff reports disposable-PDS tests for pagination, existing saves, conflicts, and signed-out reads using the SDK reference CLI. Hosted OAuth consent, real catalog resolution, indexing in both native AppViews, and signed-out readback on the final host still need live acceptance. [Semble card schema](https://github.com/cosmik-network/semble/blob/14a76341ccdb939b91bef2be4ec277696c65fe19/src/modules/atproto/infrastructure/lexicons/card.json) · [BookHive library schema](https://github.com/nperez0111/bookhive/blob/a2178f456d926f23d3c5a32ae3908d2c7b66b742/lexicons/book.json)
+
+## What the user authorizes
+
+Reading a public hoard requires no login. Saving through an agent involves a browser consent step and two grants. The preparing-for-deployment implementation uses these clocks:
+
+| Step | What is saved and for how long |
+| --- | --- |
+| Connect in the browser | A pending transaction and its browser cookie allow ten minutes to finish connecting. The returned authorization code is single-use and lasts two minutes. This cookie serves the consent flow. |
+| Agent calls Tabhoard | The MCP client receives a 15-minute access token for Tabhoard's MCP resource and the `saves` scope. Each successful refresh consumes the old refresh token. The 45-day renewal deadline is measured from the original code exchange; rotation preserves that deadline. |
+| Tabhoard writes to the user's PDS | A separate confidential atproto OAuth client uses `private_key_jwt` and DPoP. It requests `atproto` plus create access for the Semble card, collection and collection-link records and the BookHive book record. The PDS issuer controls renewal and can require consent again before the MCP deadline. |
+
+The local demo keeps credentials in memory. The Cloudflare release configuration stores OAuth state and PDS sessions in a private SQLite-backed Durable Object so the container can recover them after a restart. The public origin is part of the OAuth identity: a connection authorized on a staging hostname must reconnect on the final hostname. Hosted acceptance should reuse the original client connection after a restart and perform a scoped write on the canonical host. These settings describe the release handoff while deployment is underway. [Tabhoard source](https://github.com/brittanyellich/tabhoard)

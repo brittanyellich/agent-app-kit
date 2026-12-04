@@ -36,7 +36,7 @@ Start with the row that matches the action you want an agent to take. The case s
 
 | App | Pattern to borrow | Public source |
 | --- | --- | --- |
-| [Tabhoard](guides/public-saves.md) · building | Combine public saves from two native collections in one view | [App landing page](https://tabhoard.at/) · repository link pending |
+| [Tabhoard](guides/public-saves.md) · building | Combine public saves from two native collections in one view | [tabhoard](https://github.com/brittanyellich/tabhoard) · [landing page](https://tabhoard.at/) |
 | [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) |
 | [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | [Public Spaces guide](https://crate.social/docs/spaces) · standalone source link pending |
 | [Chat](examples/chat.md) · building | Attribute human and agent messages in a member-only conversation | [Group Chat PDS and MCP integration](https://github.com/brittanyellich/vlpds) |

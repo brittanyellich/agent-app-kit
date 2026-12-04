@@ -15,7 +15,7 @@ flowchart LR
   View -->|shows result| Person
 ```
 
-For example, ask an agent to save an article and a book. Each save can use the vocabulary of an existing app. A single page can read both kinds of record. [Follow the two saves](guides/public-saves.md).
+The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to save an article and a book. Each save can use the vocabulary of an existing app. A single page can read both kinds of record. [Follow the two saves](guides/public-saves.md).
 
 ## Build an agent app
 

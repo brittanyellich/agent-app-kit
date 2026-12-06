@@ -17,6 +17,6 @@
     "@atproto/oauth-client-node": "0.5.24"
   },
   "devDependencies": {
-    "@atproto/crypto": "0.5.8"
+    "@atproto/crypto": "0.5.9"
   }
 }

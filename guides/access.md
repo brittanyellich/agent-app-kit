@@ -52,7 +52,12 @@ and supported routes. [Group Host API](https://github.com/bluesky-social/group-h
    to the app's record operations and write one throwaway record as the group.
    Read it as an intended member, retry without duplicating the record, and
    check that an outsider and a removed member are denied using fresh
-   authorization. Clean up the throwaway record and revoke the test grant.
+   authorization. Keep the credential from a successful member read and retry
+   that read after removing the member, while the credential is still valid
+   and the Space policy is unchanged. Record when denial takes effect on the
+   deployed Group Host. Projects exercises this pattern with a disposable
+   personal Space. Clean up the throwaway record and revoke the test grant.
+   [Projects integration guide](https://github.com/brittanyellich/crate-projects/blob/main/docs/building-with-spaces.md)
 
 If the target host lacks these capabilities, record which step is unavailable
 and rehearse on a compatible disposable host. A personal PDS Space has a

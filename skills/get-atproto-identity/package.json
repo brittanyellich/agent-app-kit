@@ -11,7 +11,7 @@
     "test": "node --test scripts/*.test.mjs scripts/binding/*.test.mjs"
   },
   "dependencies": {
-    "@atproto/repo": "0.11.1",
+    "@atproto/repo": "0.12.0",
     "ipaddr.js": "2.5.0",
     "undici": "7.30.5",
     "@atproto/oauth-client-node": "0.5.24"

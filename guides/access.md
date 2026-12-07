@@ -24,3 +24,37 @@ Use a disposable board, a human owner, an agent with a separate DID, and an unin
 The planner's notebook setup, agent membership, and group membership are distinct operations. Check the implementation available to your users before promising them a hosted workflow. [Crate Spaces walkthrough](https://crate.social/docs/spaces) · [AT Protocol Spaces](https://atproto.com/specs/spaces) · [Crate Planner](https://github.com/brittanyellich/crate-planner)
 
 For a group-based app, rehearse with two groups on the same host. Try both founders against both Spaces. Each founder should be able to read only their own group's private records. Check group discovery, consent to join, membership readback, and effective Space access individually. After removal, test a fresh sync separately from content already cached on a device. [Collective group rehearsal](https://github.com/brittanyellich/collective-social/pull/2)
+
+## Create a private Space owned by a group
+
+Use this for records that should stay with the group when a steward changes,
+such as a club's reading list. Start with an existing group and a steward who
+can create Spaces. Resolve the group DID and use its `#atproto_pds` endpoint to
+discover the Group Host and OAuth issuer. Check the deployed host's version
+and supported routes. [Group Host API](https://github.com/bluesky-social/group-host/blob/main/docs/reference/api.md)
+
+1. Pick a stable Space type and key for the app. The target is
+   `at:space/<group-did>/<space-type>/<key>`. Resolve the type's Lexicon and
+   check whether the host can use it in a scoped grant. Look up that exact Space
+   before creating it, and look it up again if creation times out.
+2. Have the steward sign in as themselves at the host and approve the group's
+   action. For an app integration, use the host's group OAuth flow with
+   `manage=create` for the Space type. Verify that the grant subject is the
+   group DID and that the approving member has Space creation permission.
+   [Group Host sign-in](https://github.com/bluesky-social/group-host/blob/main/docs/design/signing-in.md)
+3. On hosts that support it, call `com.atproto.space.createSpace` as the group
+   with `spaceType`, `skey` and an `org.atgrp.policy` with `publicRead: false`.
+   Grant read access to the intended existing roles. Grant only the
+   collection actions the writing role needs. A role's own-repo write
+   permission differs from permission to act as the group.
+   [Group Host Space policies](https://github.com/bluesky-social/group-host/blob/main/docs/design/spaces.md)
+4. Read back the address and effective policy. Obtain a separate grant scoped
+   to the app's record operations and write one throwaway record as the group.
+   Read it as an intended member, retry without duplicating the record, and
+   check that an outsider and a removed member are denied using fresh
+   authorization. Clean up the throwaway record and revoke the test grant.
+
+If the target host lacks these capabilities, record which step is unavailable
+and rehearse on a compatible disposable host. A personal PDS Space has a
+different authority. Public group discovery and member sign-in establish
+different capabilities from writing as the group.

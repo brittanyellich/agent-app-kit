@@ -41,7 +41,7 @@ Start with the row that matches the action you want an agent to take. The case s
 | --- | --- | --- | --- |
 | [Tabhoard](guides/public-saves.md) | Combine public saves from two native collections in one view | [tabhoard](https://github.com/brittanyellich/tabhoard) | [tabhoard.at](https://tabhoard.at/) |
 | [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) | [planner.crate.social](https://planner.crate.social/) |
-| [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | Pending | Pending |
+| [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | [crate-projects](https://github.com/brittanyellich/crate-projects) | [project.crate.social](https://project.crate.social/) |
 | [Group Chat](examples/chat.md) · building | Attribute human and agent messages in a member-only conversation | [vlpds (PDS and MCP integration)](https://github.com/brittanyellich/vlpds) | [chat.crate.social](https://chat.crate.social/) |
 | [Collective book clubs](examples/book-club.md) | Scope a shared reading app to a group | [collective-social](https://github.com/brittanyellich/collective-social) | Local preview |
 | [Family photos](examples/family-photos.md) · fictional | Distribute an app by invitation and protect original media | — | — |

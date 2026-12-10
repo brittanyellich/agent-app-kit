@@ -21,7 +21,7 @@ Use a disposable board, a human owner, an agent with a separate DID, and an unin
 4. Try reading the same task as the uninvited account. Expect denial without task content. Remove the agent and repeat with fresh authorization. Also test an already-issued credential and document its lifetime.
 5. For a book club, repeat the test after a member leaves the group. Specify how the app reconciles group roles with Space membership. For photos, apply the same read check to thumbnails and original media.
 
-The planner's notebook setup, agent membership, and group membership are distinct operations. Check the implementation available to your users before promising them a hosted workflow. [Crate Spaces walkthrough](https://crate.social/docs/spaces) · [AT Protocol Spaces](https://atproto.com/specs/spaces) · [Crate Planner](https://github.com/brittanyellich/crate-planner)
+The planner's notebook setup, agent membership, and group membership are distinct operations. Check the implementation available to your users before promising them a hosted workflow. [Connect and test a Space](spaces-walkthrough.md) · [AT Protocol Spaces](https://atproto.com/specs/space) · [Crate Planner](https://github.com/brittanyellich/crate-planner)
 
 For a group-based app, rehearse with two groups on the same host. Try both founders against both Spaces. Each founder should be able to read only their own group's private records. Check group discovery, consent to join, membership readback, and effective Space access individually. After removal, test a fresh sync separately from content already cached on a device. [Collective group rehearsal](https://github.com/brittanyellich/collective-social/pull/2)
 

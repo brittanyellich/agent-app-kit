@@ -44,6 +44,14 @@ These are kit design defaults. **What you can promise is the period for which ev
 
 **Verify the clocks without waiting a month.** With a disposable account and a controllable clock, advance past access-token expiry, restart, and run the same authorized tool using the original client connection. It should renew silently. Repeat at the idle and absolute deadlines, after upstream revocation, and after the user disconnects. Verify the agent gets a clear reconnect instruction when renewal has ended and that other sessions retain their intended access. Confirm the behavior with each supported client and issuer before advertising a duration.
 
+### Diagnose a scheduled tool returning 401
+
+A successful first call can hide a nonrenewable grant. In a disposable consent flow, check that the token response actually includes a refresh credential for the scheduled client. Discovery can advertise the refresh grant type even when the issuer suppresses issuance for this particular grant. Record only whether a credential was issued, the access-token lifetime, and the HTTP result. Keep credential values out of logs.
+
+Exercise the client-facing issuer separately from the downstream atproto session. With the original client and MCP resource, exchange the refresh credential, persist its rotated replacement, and call the same read tool. Confirm the actor, resource, scopes, and tool list still match the original grant. Run the scheduled client through an expiry boundary as well. A provider-level refresh test alone cannot establish that the client saves the replacement.
+
+On a scheduled read that returns 401, attempt one silent renewal when the client has a refresh credential, then retry that read once. If renewal is unavailable or the grant is expired or revoked, report that the check could not run and invite the person to reconnect for the original permissions. Enabling refresh on the server cannot provide a missing credential to an existing client connection. Keep the last successful check and its reminders intact. Avoid treating the failed check as an empty result or announcing an old deadline as newly verified.
+
 ### When the website needs a login
 
 A public read-only page can load public records without creating a session. For a website with personal or write actions, start atproto OAuth when the person chooses **Sign in**. On callback, verify the DID, store the downstream session on the server, and give the browser an opaque cookie tied to that account. Request the scopes needed by the website's own actions. Publish the browser session's idle and absolute deadlines and the effect of signing out.

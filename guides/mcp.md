@@ -49,3 +49,9 @@ These are kit design defaults. **What you can promise is the period for which ev
 A public read-only page can load public records without creating a session. For a website with personal or write actions, start atproto OAuth when the person chooses **Sign in**. On callback, verify the DID, store the downstream session on the server, and give the browser an opaque cookie tied to that account. Request the scopes needed by the website's own actions. Publish the browser session's idle and absolute deadlines and the effect of signing out.
 
 If the person later chooses **Connect my agent**, authorize that MCP client separately for the MCP resource and show the account and permissions being granted. A returning browser session can identify the person during consent. Browser sign-in alone does not grant the connector access. Test signing out of the website, disconnecting one agent, and revoking upstream consent as three distinct events.
+
+## Rehearse a reminder with known data
+
+Seed a disposable account with one pending action, one completed action, and one private item outside the grant. Compare the scopes advertised by discovery with the requested grant, inspect the authorized tool list, then call the reminder tool. Check the exact expected item, deadline, destination link, and absence of the other items. Repeat with an empty account. This distinguishes a genuinely quiet week from a connector that silently omits an entire kind of work.
+
+An **Invite your agent** button can copy the server URL, starting permission, and one task to try. For recurring checks, ask for a time and time zone. Report a schedule as active once the scheduler confirms creation, and identify each reminder by its action so repeat checks do not repeatedly notify the person.

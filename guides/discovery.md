@@ -22,3 +22,9 @@ Replace the example URL with the deployed endpoint. Before labeling the button â
 ## Distribute an invitation-only app
 
 For a fictional family photo album, deliver the landing page through the family's invitation channel and restrict access to its intended recipients. Omit the public directory record. On acceptance, verify the signed-in recipient and album, establish membership, and check access again for every album or image read. Test the copied URL as an outsider and after a member leaves. [Choose the access model](access.md)
+
+### Help people find an Atmosphere Group to join
+
+Offer a public handle search alongside the signed-in member's group picker. On a Grain Group Host, query `org.atgrp.internal.searchActors` after two characters. This typeahead includes ordinary accounts. Deduplicate candidates by DID, then call the configured host's `org.atgrp.internal.getGroup` anonymously for each. Display only confirmed group identities. Bound fan-out, debounce input, and distinguish an unavailable host from zero matches.
+
+Build a **View group** link from the trusted host origin and its verified handle. For example, [Overcommitted on Grain](https://groups.grain.social/g/overcommitted.dev) opens the host's group page. The host handles open admission, approval requests and invite-only access. A search result proves public visibility. Use authenticated membership discovery to establish eligibility for an app invitation, then require explicit acceptance to join the app space. Test a mixed result containing a person and a group, an upstream failure, and a member who has yet to accept an app invitation.

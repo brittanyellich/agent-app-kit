@@ -67,3 +67,11 @@ different capabilities from writing as the group.
 ## Rebuild a derived view
 
 When an index fills missing fields from defaults, test an older record with an absent value and a record with an explicit value that matches yesterday's default. Change the default, rebuild the index from source records, and read both back. An explicit personal choice should survive. If the stored representation erased the distinction, document that ambiguity before migrating existing data.
+
+## Offer an activity to members of an existing group
+
+A group can define who may join a league while each person decides whether to participate. Keep the group DID, league identifier, and participation decision separate. The Groups spec pairs a group-issued membership with the member's confirmation. Verify effective membership with the deployed host. Check which schema and discovery capabilities it actually serves. [Membership](https://atmospheregroups.org/spec/lexicons/org-atgrp-membership/) · [Confirmation](https://atmospheregroups.org/spec/lexicons/org-atgrp-confirmation/)
+
+In the creator's group picker, distinguish membership from authority to create a group-owned Space. On sign-in, show eligible people a minimal invitation. Accepting the invitation rechecks current eligibility and creates one participation record even if the client retries. Opening a link or viewing the invitation leaves the person outside the league. The group's Space index is host-maintained. [Space index](https://atmospheregroups.org/spec/lexicons/org-atgrp-space/)
+
+Rehearse with a creator, an eligible person who has yet to accept, a participant, and an outsider holding a forwarded link. Only the participant and authorized creator should see private activity. Remove the participant from the group and check both the app and a direct Space read with the previous credential. A group-wide read role would disclose league content before opt-in. Verify that the host can enforce both current group membership and league participation before using that policy for private content.

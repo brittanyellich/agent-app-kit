@@ -32,6 +32,8 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Publish an app with a community app profile or distribute it privately | [Publish and connect](guides/discovery.md) |
 | Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
 | Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
+| Bring a shared action to a phone and rehearse it on two clients | [Bring an agent app to mobile](guides/mobile.md) |
+| Review a marketing site or web app before release | [Website launch review skill](skills/website-launch-review/SKILL.md) |
 
 ## Examples by app
 

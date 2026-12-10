@@ -63,3 +63,7 @@ If the target host lacks these capabilities, record which step is unavailable
 and rehearse on a compatible disposable host. A personal PDS Space has a
 different authority. Public group discovery and member sign-in establish
 different capabilities from writing as the group.
+
+## Rebuild a derived view
+
+When an index fills missing fields from defaults, test an older record with an absent value and a record with an explicit value that matches yesterday's default. Change the default, rebuild the index from source records, and read both back. An explicit personal choice should survive. If the stored representation erased the distinction, document that ambiguity before migrating existing data.

@@ -26,6 +26,21 @@ Each command prints a JSON object on stdout. Start and status include `pds`, `br
 
 Use distinct names to run concurrently. Multiple starts with the same name share the running instance. Lease IDs are stable within a generation, so retrying the same ID gives you the same owner, member and outsider. Use a new lease ID for each scenario. The actors are independent real accounts. A lease persists until instance reset. Reset stops this instance and removes its credentials, logs and all data. Its name can be reused immediately for a fresh generation. Build artifacts are cached separately. Set `AAK_STATE_DIR` to an owner-only directory if the system's user temp directory is unsuitable. Use the same state directory for all commands targeting that instance.
 
+### Spaces beta methods
+
+The pinned revision is vlPDS [v1.3.0](https://github.com/jazware/vlpds/releases/tag/v1.3.0), which uses the Spaces alpha API. vlPDS [v1.4.0](https://github.com/jazware/vlpds/releases/tag/v1.4.0) is the first release with the Spaces beta methods that Crate and current hosts serve. Those methods include `authorizeSpaceSync`, `listWriters`, `removeWriter`, `getSpace`, `updateSpace` and `notifyCredentialsRevoked`, along with the reworked `listRepoOps`. v1.4.0 also removes or renames alpha methods this kit's broker calls, including `getSpaceCredential` and `notifyCredentialRevoked`. Bumping the pin to v1.5.1 builds cleanly, but `npm test` fails with `MethodNotImplemented` on the first Spaces write. The pin stays at v1.3.0 until the broker in `fixture.rs` is ported to the beta API.
+
+To test an app against the Spaces beta now, build current vlPDS from source and run it as your app's test PDS:
+
+```sh
+git clone https://github.com/jazware/vlpds.git
+cd vlpds
+git checkout v1.5.1   # or any release from v1.4.0 on
+cargo build --release
+```
+
+The `rust-toolchain.toml` file in that checkout selects the toolchain (1.100.0 for v1.5.1). This kit's broker and `kit.mjs` fixture still target the alpha API, so they cannot drive that server. Use the kit for public-repo, OAuth and MCP checks, and a source-built vlPDS for Spaces beta checks.
+
 ## Connect an app
 
 | Boundary | Entry point | What to assert |

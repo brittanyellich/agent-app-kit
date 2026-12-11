@@ -14,7 +14,7 @@
     "@atproto/repo": "0.12.2",
     "ipaddr.js": "2.5.0",
     "undici": "8.14.1",
-    "@atproto/oauth-client-node": "0.5.25"
+    "@atproto/oauth-client-node": "0.6.0"
   },
   "devDependencies": {
     "@atproto/crypto": "0.5.9"

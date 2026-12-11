@@ -16,7 +16,7 @@ Open the printed local URL on the operator's machine. For a standard Crate signu
 
 | When you want to… | Starting point | What to verify |
 | --- | --- | --- |
-| Provision an owner’s private notebook | [Create or Connect a Space](https://crate.social/library/#install/at%3A%2F%2Fdid%3Aplc%3Az3gqvrsh4rlww5h4yht7sxhf%2Fsocial.crate.catalog.release%2Fcreate-or-connect-a-space-v1/bafkreideyti2ftotaefhyyk45pftcu5s46fb4cpbg5zo2itr3bsscabiuu) | Resolve the owner DID and PDS, choose the reviewed template and exact key, and connect to an existing matching Space. After an uncertain create, retry verification against the same target. Keep the setup receipt private. See [data and access](access.md). |
+| Provision an owner’s private notebook | [Create or Connect a Space](../skills/create-or-connect-a-space/SKILL.md) | Resolve the owner DID and PDS, choose the reviewed template and exact key, and connect to an existing matching Space. After an uncertain create, retry verification against the same target. Keep the setup receipt private. See [data and access](access.md). |
 | Create a group that can use multiple apps | [Create a group in Grain](https://groups.grain.social/) · [ATmosphere Groups](https://atmospheregroups.org/) | Sign in as the founder and check host availability and join policy. Read back the group DID, handle, and founder role. If creation is interrupted, look up the original group before retrying. |
 
 ## Browse public groups

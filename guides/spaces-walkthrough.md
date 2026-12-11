@@ -1,6 +1,6 @@
 # Connect and test a Space
 
-Adapted from Crate’s [Spaces and access walkthrough](https://crate.social/docs/spaces/).
+Adapted from Crate’s former Spaces and access walkthrough.
 
 Pick one operation to verify. For example, Planner saves a weekly reflection
 in the owner’s notebook. On a shared board, a browser member might approve a

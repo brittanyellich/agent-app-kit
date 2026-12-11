@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space setup · Crate</title>
+<style>
+:root{color-scheme:light;font:17px system-ui;color:#25231e;background:#f7f4ed}
+main{max-width:42rem;margin:8vh auto;padding:1.5rem}
+header{font-weight:800;color:#713920}section{background:white;border:1px solid #ddd4c8;border-radius:1rem;padding:1.45rem}
+dt{font-weight:700;margin-top:1rem}dd{margin:.25rem 0;overflow-wrap:anywhere}
+button{font:inherit;background:#713920;color:white;border:0;border-radius:.4rem;padding:.7rem 1rem}
+</style>
+<main><header>Crate</header><h1>Review Space setup</h1><section>
+<dl id="target"></dl>
+<p id="status" role="status"></p>
+<button id="confirm" disabled>Continue to OAuth</button>
+</section></main>
+<script>
+const button = document.getElementById('confirm');
+const status = document.getElementById('status');
+(async () => {
+  try {
+    const response = await fetch('/target.json');
+    if (!response.ok) throw new Error();
+    const {details, token} = await response.json();
+    for (const [label, value] of Object.entries(details)) {
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const item = document.createElement('dd');
+      item.textContent = value;
+      document.getElementById('target').append(term, item);
+    }
+    button.disabled = false;
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const reply = await fetch('/confirm', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token})
+        });
+        if (!reply.ok) throw new Error();
+        status.textContent = 'Review confirmed. Return to the terminal for OAuth.';
+      } catch {
+        status.textContent = 'Confirmation failed. Return to the terminal to check the session.';
+      }
+    };
+  } catch {
+    status.textContent = 'The local review is unavailable.';
+  }
+})();
+</script></html>

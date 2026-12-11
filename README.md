@@ -34,6 +34,7 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
 | Bring a shared action to a phone and rehearse it on two clients | [Bring an agent app to mobile](guides/mobile.md) |
 | Test your app against a disposable PDS, private Spaces, Groups and MCP | [Run the local test kit](local-test-kit/README.md) |
+| Create or connect an owner’s private Space from a reviewed template | [Create or Connect a Space skill](skills/create-or-connect-a-space/SKILL.md) |
 | Review a marketing site or web app before release | [Website launch review skill](skills/website-launch-review/SKILL.md) |
 
 ## Test an agent app locally

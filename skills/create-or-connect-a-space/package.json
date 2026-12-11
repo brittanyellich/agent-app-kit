@@ -1,0 +1,1 @@
+{"private":true,"type":"module","engines":{"node":">=22"},"dependencies":{"@atproto/oauth-client-node":"0.5.12","@atproto/oauth-types":"0.7.7"}}

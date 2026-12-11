@@ -47,11 +47,38 @@ as the group.
    Bluesky-hosted personal PDS implements
    `com.atproto.space.getDelegationToken`, which supports the member side
    of the credential flow. Verify a live read separately using the member's
-   delegation token and a credential from the Space authority. The hosted
-   rehearsal's member read is still pending.
+   delegation token and a credential from the Space authority.
+   [Space sync guide](https://atproto.com/guides/space-sync)
 3. Pick a Space type whose published Lexicon resolves on the host and a stable
    record key. Use the same target throughout discovery, creation, and
    readback. Its address is `at:space/<group-did>/<space-type>/<key>`.
+
+### Publish the Space type before reader consent
+
+In the hosted rehearsal, the Bluesky OAuth issuer rejected a concrete
+`space:` scope for an unpublished Space type before showing a sign-in page.
+The callback returned `invalid_scope` with “Unable to retrieve space
+declarations.” The Group Host accepted the same unpublished type in its
+admin flow. Verify that the reader's issuer can resolve every concrete type
+in the requested scope.
+
+1. Publish a `com.atproto.lexicon.schema` record in the namespace publisher's
+   repo, using the Space type NSID as the record key. In `defs.main`, use
+   `type: "space"`, the expected key rule (for example `key: "any"`), a
+   human-readable `title`, and `collections` listing the record NSIDs.
+   For OAuth publication, request
+   `repo:com.atproto.lexicon.schema?action=create&action=update` on the
+   publisher's own account in addition to the base `atproto` scope.
+2. Publish a DNS TXT record at `_lexicon.<reversed NSID authority>` with
+   value `did=<publisher DID>`. For `org.example.reading.room`, the
+   synthetic DNS name is `_lexicon.reading.example.org`. Resolve the Space
+   type with `@atproto/lex-resolver` and compare the returned definition with
+   the one you published. [Publishing Lexicons](lexicons.md) ·
+   [Space type definition](https://atproto.com/specs/lexicon#space-type)
+3. If the issuer looked up the type before it was published, allow about
+   five minutes for the cached failure to expire on the Bluesky issuer
+   observed in this rehearsal. Start a fresh authorization request once
+   resolution succeeds and the cache has had time to expire.
 
 ### Approve a loopback client as the group
 
@@ -166,12 +193,22 @@ in the scope example above. Check the returned grant before retrying. If a
 previous write's outcome is uncertain, reconcile its original record key
 before making another write.
 
+### Verify an invited reader independently of group membership
+
+After the Space type resolved, the hosted rehearsal's named reader signed
+in, found the private Space, and opened the seeded document. After the
+admin called `com.atproto.memberspace.removeMembers`, the Space disappeared
+from that reader's discovery on refresh. The reader's group membership
+was unchanged. Check a fresh direct read and the behavior of a
+previously issued credential separately from directory disappearance.
+
 ### Troubleshoot group Space setup
 
 | Symptom | Check |
 | --- | --- |
 | Approval link expires or the console rejects the request | Generate a fresh PAR URL, confirm the issuer, and keep the loopback listener running until callback. |
 | The group is missing from the picker or the session subject is wrong | Check the login hint, the selected group, its host, and the signed-in admin's membership. Stop if the returned DID differs from the intended group. |
+| Reader OAuth returns `invalid_scope` before sign-in | Verify the published Space declaration and DNS lookup. Allow the issuer's cached failure to expire, then start a fresh authorization request. |
 | Approval succeeds and a call returns `ScopeMissing` | Inspect the granted scope, including target authority, key, collection, and action. If a seed write lacks its collection grant, re-approve with that collection and the original authority and key. |
 | `NotAuthorized` or `Forbidden` | Check the approving member's current roles and the Space policy for the specific operation. |
 | `UnsupportedPolicy` or `PolicyMismatch` | Check the deployed host's supported policy types and use the member-list methods only for a memberspace. |

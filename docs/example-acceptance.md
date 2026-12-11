@@ -70,10 +70,21 @@ read by known Space URI. In the pinned PDS used for the Crate rehearsal,
 `listSpaces` enumerated Spaces the caller had written to, omitting the
 read-only invitee's Space.
 Crate's local directory tracks app-created Spaces and checks current
-membership. Group membership and named invitation receipts are possible
-discovery inputs that need their own hosted acceptance. In each case, verify
-that an outsider and a removed member can neither discover protected entries
-nor read their records.
+membership. When an app uses both group membership and named invitations
+for discovery, give a disposable actor two distinct entries, one from each
+source. Compare visible entries through the browser or HTTP route and the
+MCP tool using the same actor. Remove group membership while keeping the
+separate app grant active. Check that the group-derived entry disappears on
+both surfaces and that the invitation remains visible. Revoke the named
+invitation and check that its entry disappears from both surfaces as well.
+
+Before removal, use a fresh signed Space read for each authorized target to
+verify content, record URI, author DID, and CID. After each change, check
+discovery and direct read access independently against the remaining
+permissions. Also verify that an outsider sees no protected entries and
+cannot read their records. A local session and URI mapping can exercise these checks.
+Hosted method-bound service JWTs and beta Space credential issuance require
+separate acceptance.
 
 ## Rehearse a write with an uncertain outcome
 

@@ -132,6 +132,21 @@ of the confirmed batch with the imported AT Store URI preserved. Hosted
 identity discovery, client metadata, and directory indexing require their
 own checks. [Agent App Site PR #17](https://github.com/bluesky-social/agent-app-site/pull/17)
 
+For a browser flow that binds its OAuth transaction to a cookie, start a
+fresh consent attempt and deliver the callback without that cookie. Assert
+that the app rejects it and creates no signed-in session. Use a separate
+attempt with the original cookie to establish the positive case.
+
+For an app that persists OAuth sessions, sign in with a disposable account
+and force the access token to expire. Restart the browser with the same
+profile and restart the app with its encrypted session store. Without signing
+in again, perform an authorized operation. Assert at the issuer that the app
+made a successful refresh request at the original disposable issuer's token
+endpoint, then verify readback from the PDS as the original DID. Keep cookies and token values out of the
+test output. These checks can use synthetic identity resolution and a
+loopback HTTP issuer. Repeat against the hosted issuer to establish hosted
+behavior.
+
 **Group Chat.** In the vlPDS PR checkout, install the UI dependencies, build
 the UI, and make Playwright Chromium available. From the repository root, run:
 

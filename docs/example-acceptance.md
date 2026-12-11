@@ -110,6 +110,43 @@ Use the Space Chat checkout that contains the three prototype test modules in th
 
 For Planner's process restart check, run `cargo test --locked durable_weekly_restarts_app_and_chromium -- --ignored` in its checkout. It needs OpenSSL, Node, Playwright and Chromium. Set `PLANNER_PLAYWRIGHT_MODULE` and `PLANNER_CHROME_PATH` if the defaults cannot resolve those installations. The test keeps the original browser connection, forces access expiry and verifies saved reflection readback after restarting both processes.
 
+## Browser acceptance on upstream PR branches
+
+These checks were verified against open upstream PRs. Use the PR head to
+reproduce them and check the PR status before expecting them on the default
+branch or in a release.
+
+**Publisher.** In the Agent App Site PR checkout, run:
+
+```sh
+npm ci
+VLPDS_BIN=/absolute/path/to/vlpds npm run check:publisher-oauth
+```
+
+Set `CHROME_BIN` if Chrome is outside the default macOS location, and leave
+loopback port 18776 free. The test uses the browser OAuth SDK and writes to a
+disposable PDS. It substitutes handle and DID discovery for the fixture
+account and allows a local HTTP issuer. It checks OAuth consent and return to
+the editor, absence of a new app listing before confirmation, and readback
+of the confirmed batch with the imported AT Store URI preserved. Hosted
+identity discovery, client metadata, and directory indexing require their
+own checks. [Agent App Site PR #17](https://github.com/bluesky-social/agent-app-site/pull/17)
+
+**Group Chat.** In the vlPDS PR checkout, install the UI dependencies, build
+the UI, and make Playwright Chromium available. From the repository root, run:
+
+```sh
+cargo test --locked --test all browser_room_list_opens_private_thread_for_admitted_humans -- --ignored
+```
+
+The browser confirms the human send before the signed MCP client reads its
+text and human DID in room history. The test waits for a successful MCP reply
+receipt attributed to the agent DID, then reloads the browser and checks that
+the reply text and agent attribution appear on the same message row. This
+exercises the local shared-room implementation and its test grants. Hosted
+OAuth and rollout acceptance require a separate run.
+[vlPDS Chat PR #133](https://github.com/brittanyellich/vlpds/pull/133)
+
 ## Native validation record
 
 | App source revision | Result |

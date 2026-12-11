@@ -30,4 +30,9 @@ Start with the intended audience, public hostname, and one action a first-time v
 - **Payments.** In provider test mode, exercise success, cancellation, and duplicate delivery. Verify which event actually grants the purchase.
 - **Personal data and analytics.** Identify what is collected, confirm notices and consent match actual behavior, and check that analytics omit sensitive values. Use analytics only when they answer an identified launch question.
 
+## Finishing touches for atproto apps
+
+- **Signed-in identity.** Show the signed-in user's Bluesky avatar and display name. They come from the public `app.bsky.actor.profile` record (rkey `self`). Read it from the user's PDS with `com.atproto.repo.getRecord`, and fetch the avatar blob with `com.atproto.sync.getBlob`. Alternatively, call `app.bsky.actor.getProfile` on the public AppView, which returns a CDN avatar URL. Both are public reads, so don't request an extra OAuth scope for them. Cache the result instead of fetching on every render. If there's no profile, avatar, or display name, fall back to the user's handle and an initial. Add the avatar host to the CSP `img-src` (for example the PDS host, or `cdn.bsky.app` for AppView URLs) and confirm the image loads in production.
+- **Handles, not DIDs.** Show authors by handle rather than DID. Verify each handle in both directions: the DID document's `alsoKnownAs` claims the handle, and the handle resolves back to the same DID through DNS `_atproto` TXT or `https://<handle>/.well-known/atproto-did`. If verification fails, show the DID or a neutral label instead of the claimed handle. Cache the results and re-verify them periodically.
+
 Report launch blockers first, then worthwhile follow-ups. For each material finding give the affected URL or file, what was observed, and the smallest useful fix. Distinguish local, preview, and live evidence so the user knows what is ready to ship and what is already working in production.

@@ -31,6 +31,7 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
 | Publish an app with a community app profile or distribute it privately | [Publish and connect](guides/discovery.md) |
 | Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
+| Tag agents, show their principal, and sign agents in | [Show agent identity in app UIs](guides/agent-identity.md) |
 | Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
 | Bring a shared action to a phone and rehearse it on two clients | [Bring an agent app to mobile](guides/mobile.md) |
 | Test your app against a disposable PDS, private Spaces, Groups and MCP | [Run the local test kit](local-test-kit/README.md) |

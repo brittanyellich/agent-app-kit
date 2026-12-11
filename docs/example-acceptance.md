@@ -37,6 +37,63 @@ Use the kit's setup instructions before starting the instance. The descriptor co
 
 The wire path sets `validate: false` for app collections that the local PDS does not resolve. These checks assert exact stored values and storage access. Run the app's native schema and OAuth tests for those guarantees. The broker fixture acts for pre-enrolled disposable identities and checks current membership before forwarding member-only writes. Browser consent is covered by the app-native suites where listed.
 
+## Exercise Space renewal and discovery separately
+
+For a browser app backed by a separate Space broker, keep the existing browser
+cookie and connector session. Force the broker's upstream OAuth grant across
+its renewal threshold and verify the browser session separately. A working
+browser session can outlast the broker grant. With a renewable fixture, perform
+two consecutive renewals using the original DPoP key. Lower the fixture's
+renewal interval or advance its test clock. Assert that the key stays the
+same, the second refresh uses the first response's replacement, and replay
+of the old refresh token fails. Compare credentials inside the test and keep
+their values out of logs. If the cached signed Space credential
+expires, verify that a newly issued credential can read the same record.
+Restart the application and browser without signing in again. Remove the
+member, exercise fresh access and any previously issued read credential, and
+verify that subsequent reads are denied after the relevant revocation. Check
+the original record as the owner throughout. In the pinned local build,
+membership removal alone left an already-issued credential usable. After
+explicit revocation, check both the cached credential and fresh access.
+
+Check which fixture build you are running. The original broker fixture used
+short-lived test grants. The Crate app's patched fixture renews the broker
+grant and can replace expired signed Space credentials. Its native acceptance restarts the Crate service and browser, keeps the kit running, and
+checks browser and MCP access after membership removal. Use separate checks
+for token rotation and replay, broker restart, and hosted OAuth.
+[Broker fixture](../local-test-kit/README.md)
+
+For discovery, use a read-only invitee who has never written to the Space.
+Verify direct read access to a known record separately from whether the Space
+appears in the directory. Call `listSpaces` as that invitee and compare its result with an authorized
+read by known Space URI. In the pinned PDS used for the Crate rehearsal,
+`listSpaces` enumerated Spaces the caller had written to, omitting the
+read-only invitee's Space.
+Crate's local directory tracks app-created Spaces and checks current
+membership. Group membership and named invitation receipts are possible
+discovery inputs that need their own hosted acceptance. In each case, verify
+that an outsider and a removed member can neither discover protected entries
+nor read their records.
+
+## Rehearse a write with an uncertain outcome
+
+Use a fictional journal entry and disposable accounts. Let the PDS commit the
+write, then suppress acknowledgment and readback. Restart only the app. Verify
+that content reads for the pending entry remain blocked while an authorized
+operator can see the record key, operation, and pending status without
+seeing its content.
+
+Record a retry attempt durably before making another remote call. Inject a
+failure in that audit write and assert from the test proxy or call counter
+that no retry call reaches the PDS.
+Then retry using the original immutable record key. Once readback is restored,
+verify the exact signed record before allowing content reads again. Independently
+list the publisher's records and confirm that the entry appears once.
+
+This exercise covers one app process at a time, with the PDS and broker
+running throughout. Test hosted authorization, concurrent app processes, and
+PDS or broker restart separately.
+
 ## Run an app's own tests
 
 ```sh

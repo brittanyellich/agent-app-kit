@@ -28,41 +28,170 @@ For a group-based app, rehearse with two groups on the same host. Try both found
 ## Create a private Space owned by a group
 
 Use this for records that should stay with the group when a steward changes,
-such as a club's reading list. Start with an existing group and a steward who
-can create Spaces. Resolve the group DID and use its `#atproto_pds` endpoint to
-discover the Group Host and OAuth issuer. Check the deployed host's version
-and supported routes. [Group Host API](https://github.com/bluesky-social/group-host/blob/main/docs/reference/api.md)
+such as a club's reading list. The group is the Space authority. An admin
+signs in as themselves at the Group Host and approves the app's OAuth session
+as the group.
 
-1. Pick a stable Space type and key for the app. The target is
-   `at:space/<group-did>/<space-type>/<key>`. Resolve the type's Lexicon and
-   check whether the host can use it in a scoped grant. Look up that exact Space
-   before creating it, and look it up again if creation times out.
-2. Have the steward sign in as themselves at the host and approve the group's
-   action. For an app integration, use the host's group OAuth flow with
-   `manage=create` for the Space type. Verify that the grant subject is the
-   group DID and that the approving member has Space creation permission.
-   [Group Host sign-in](https://github.com/bluesky-social/group-host/blob/main/docs/design/signing-in.md)
-3. On hosts that support it, call `com.atproto.space.createSpace` as the group
-   with `spaceType`, `skey` and an `org.atgrp.policy` with `publicRead: false`.
-   Grant read access to the intended existing roles. Grant only the
-   collection actions the writing role needs. A role's own-repo write
-   permission differs from permission to act as the group.
-   [Group Host Space policies](https://github.com/bluesky-social/group-host/blob/main/docs/design/spaces.md)
-4. Read back the address and effective policy. Obtain a separate grant scoped
-   to the app's record operations and write one throwaway record as the group.
-   Read it as an intended member, retry without duplicating the record, and
-   check that an outsider and a removed member are denied using fresh
-   authorization. Keep the credential from a successful member read and retry
-   that read after removing the member, while the credential is still valid
-   and the Space policy is unchanged. Record when denial takes effect on the
-   deployed Group Host. Projects exercises this pattern with a disposable
-   personal Space. Clean up the throwaway record and revoke the test grant.
-   [Projects integration guide](https://github.com/brittanyellich/crate-projects/blob/main/docs/building-with-spaces.md)
+### Prepare the group and test accounts
 
-If the target host lacks these capabilities, record which step is unavailable
-and rehearse on a compatible disposable host. A personal PDS Space has a
-different authority. Public group discovery and member sign-in establish
-different capabilities from writing as the group.
+1. Start with an existing group and an admin whose role grants `space.create`.
+   Resolve the group DID, follow its `#atproto_pds` service endpoint, and use
+   the authorization server advertised by that host. Check the deployed
+   version and supported policies. [Group Host API](https://github.com/bluesky-social/group-host/blob/71a4abbfae8de45af217a2c23f1abb6a46a0fbc5/docs/reference/api.md)
+2. Sign in as the admin with their personal account. Use separate personal
+   accounts on Spaces-capable PDSes for the member and outsider checks.
+   A group-only host such as `groups.grain.social` can return HTTP 501 from
+   `com.atproto.server.createAccount` for personal signup. Register the test
+   accounts on a personal PDS that supports the required Space and OAuth
+   operations. Obtain an invite code if that PDS requires one.
+3. Pick a Space type whose published Lexicon resolves on the host and a stable
+   record key. Use the same target throughout discovery, creation, and
+   readback. Its address is `at:space/<group-did>/<space-type>/<key>`.
+
+### Approve a loopback client as the group
+
+1. Configure an atproto OAuth SDK public loopback client with a redirect such
+   as `http://127.0.0.1:18791/callback`. Keep the browser and listener on the
+   same machine. Use the SDK's loopback client metadata builder with the
+   exact redirect and scope. Keep the OAuth transaction state, PKCE verifier,
+   and DPoP key available to the callback. Start the listener before opening
+   the approval page.
+2. Use the group DID as the subject when calling the SDK's authorization
+   method (for example, `client.authorize(groupDid, { scope })`). The SDK
+   sends a pushed authorization request (PAR) to the discovered issuer and
+   returns a browser URL for that request. Open the URL promptly. The
+   reference host expires pushed requests after five minutes. If it expires,
+   start a fresh authorization request and use its new URL.
+3. On Grain's console, sign in as the admin's personal account, select the
+   intended group in the group picker, and choose **Sign it in as** that
+   group. Leave the callback listener running until the browser returns.
+4. Pass the callback query parameters to the SDK's callback handler. Verify
+   the returned session subject is the group DID and inspect the granted
+   scope. The Group Host can narrow scope based on the approving member's
+   roles even when approval succeeds. If the app requires an admin, verify
+   the approving member and their effective permissions before keeping the
+   session. Use the SDK's authenticated request handler for XRPC.
+   [Group Host sign-in](https://github.com/bluesky-social/group-host/blob/71a4abbfae8de45af217a2c23f1abb6a46a0fbc5/docs/design/signing-in.md) ·
+   [Grain's group connection flow](https://github.com/grainsocial/grain/blob/51432cde78bb38ab5aa5fabc051fc5643190e29a/docs/groups.md#connecting-a-group)
+
+Build the Space scope before starting authorization. The authority and key
+limit it to one target. Use a separate, collection-scoped entry when the app
+seeds a record whose collection differs from the Space type. This synthetic
+example builds the scope string passed to the OAuth SDK:
+
+```js
+const groupDid = 'did:example:reading-group'
+const spaceType = 'org.example.reading.room'
+const skey = 'reading-list'
+const collection = 'org.example.reading.entry'
+const target = `authority=${groupDid}&skey=${skey}`
+const scope = [
+  'atproto',
+  `space:${spaceType}?${target}&action=read&manage=create&manage=update`,
+  `space:${spaceType}?${target}&collection=${collection}&action=create`,
+].join(' ')
+```
+
+| Scope entry | Use |
+| --- | --- |
+| `action=read` | Verify the Space and its policy or explicit member list. |
+| `manage=create` | Create the Space. The approving role needs `space.create`. |
+| `manage=update` | Change policy or add and remove explicit members when the policy supports it. Request this for membership testing and check that the role may configure the Space. |
+| `manage=delete` | Delete a disposable Space when teardown requires it. Request it only for authorized cleanup. Deletion is permanent. |
+| `collection=…&action=create` | Seed a record as the group in the named collection. Omit this entry for a create-and-inspect run. |
+
+### Create, inspect, and verify the Space
+
+1. Call `GET /xrpc/com.atproto.space.getSpace?space=…` with the group's
+   read grant. Verify any existing Space has the intended policy before
+   reuse. Investigate authentication and scope errors before treating a
+   failed lookup as absence.
+2. Call `POST /xrpc/com.atproto.space.createSpace` with `spaceType`, `skey`,
+   and the policy supported by the host. A hosted Group Host v0.14.0
+   rehearsal used this private, explicit member-list policy:
+
+   ```json
+   {
+     "spaceType": "org.example.reading.room",
+     "skey": "reading-list",
+     "policy": {
+       "$type": "com.atproto.memberspace.policy",
+       "publicRead": false,
+       "publicWrite": false,
+       "publishPolicy": false,
+       "publishMembers": false
+     }
+   }
+   ```
+
+   This Group Host implementation keeps memberspaces outside its group
+   Space index. For the role-based policy below, use `unlisted: true`
+   to omit it from the index. The host still publishes that policy within
+   the Space. Choose the explicit member-list policy when both the policy
+   and member list should stay unpublished.
+   [Group Host Space policies](https://github.com/bluesky-social/group-host/blob/71a4abbfae8de45af217a2c23f1abb6a46a0fbc5/docs/design/spaces.md)
+3. Compare the returned `space` with the exact target. Call `getSpace`
+   with the group session and check the effective policy. The hosted
+   rehearsal read back the expected policy and an empty
+   `com.atproto.memberspace.listMembers` result. An unauthenticated
+   `getSpace` returned `401 AuthMissing`; use an outsider's signed
+   read against an existing record to verify the privacy boundary.
+4. For an explicit member list, add a disposable reader with
+   `com.atproto.memberspace.putMembers` and
+   `{ space, members: [{ did: memberDid, read: true, write: false }] }`.
+   Check `listMembers` after the change. To remove the reader, call
+   `com.atproto.memberspace.removeMembers` with
+   `{ space, dids: [memberDid] }`. For a role-based Space, use the
+   group's membership and role workflow.
+5. If seeding a record, use the collection-scoped grant and verify a fresh
+   signed read as the invited member. Compare content, URI, author DID,
+   and CID. Compare fresh access for an outsider and for the removed reader.
+   Test the reader's previously issued credential separately and record
+   when denial takes effect. Revoke the test app grant after the rehearsal.
+   [Kit acceptance scenarios](../docs/example-acceptance.md#exercise-space-renewal-and-discovery-separately)
+
+### Troubleshoot group Space setup
+
+| Symptom | Check |
+| --- | --- |
+| Approval link expires or the console rejects the request | Generate a fresh PAR URL, confirm the issuer, and keep the loopback listener running until callback. |
+| The group is missing from the picker or the session subject is wrong | Check the login hint, the selected group, its host, and the signed-in admin's membership. Stop if the returned DID differs from the intended group. |
+| Approval succeeds and a call returns `ScopeMissing` | Inspect the granted scope, including target authority, key, collection, and action. The hosted rehearsal created the Space successfully but a record write returned 403 with no explicit grant for its collection. Request that collection and test the write separately. |
+| `NotAuthorized` or `Forbidden` | Check the approving member's current roles and the Space policy for the specific operation. |
+| `UnsupportedPolicy` or `PolicyMismatch` | Check the deployed host's supported policy types and use the member-list methods only for a memberspace. |
+| Create times out or returns `SpaceAlreadyExists` | Read the same address and compare its policy before retrying. Keep the original key. |
+
+### Example private role policy
+
+This request gives a fictional group's existing `member` and `admin` roles
+read access. The admin role can create reading entries as the group when its
+app grant also covers that collection and operation. Substitute your app's
+published Space type and collection.
+
+```json
+{
+  "spaceType": "org.example.reading.room",
+  "skey": "reading-list",
+  "policy": {
+    "$type": "org.atgrp.policy",
+    "publicRead": false,
+    "unlisted": true,
+    "grants": [
+      { "role": "member", "read": true },
+      {
+        "role": "admin",
+        "read": true,
+        "permissions": [
+          "space:org.example.reading.room?collection=org.example.reading.entry&action=create"
+        ]
+      }
+    ]
+  }
+}
+```
+
+See the [policy Lexicon](https://github.com/bluesky-social/group-host/blob/71a4abbfae8de45af217a2c23f1abb6a46a0fbc5/lexicons/org/atgrp/policy.json)
+and the kit's [signed Space readback rehearsal](../docs/example-acceptance.md#exercise-space-renewal-and-discovery-separately).
 
 ## Rebuild a derived view
 

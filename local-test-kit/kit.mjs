@@ -69,6 +69,11 @@ async function main() {
   }
 
   if (command === 'start') {
+    const renewalInterval = process.env.CRATE_FIXTURE_RENEW_SECS;
+    if (renewalInterval !== undefined && (!/^\d+$/.test(renewalInterval)
+      || Number(renewalInterval) < 1 || Number(renewalInterval) > 600)) {
+      throw new Error('CRATE_FIXTURE_RENEW_SECS must be an integer from 1 to 600');
+    }
     const binary = join(cache, 'vlpds-harness');
     if (!existsSync(binary)) throw new Error('Build the vlPDS harness with local-test-kit/build.sh first');
     let acquired = false;

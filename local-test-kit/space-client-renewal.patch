@@ -1,0 +1,29 @@
+--- a/tests/all/common/spaces.rs
++++ b/tests/all/common/spaces.rs
+@@ -24,6 +24,8 @@
+     pub session_jwt: String,
+     pub key: DpopKey,
+     pub access: String,
++    pub refresh: Option<String>,
++    pub granted_at: std::time::Instant,
+     pub scope: String,
+     pub holder: Holder,
+ }
+@@ -121,6 +123,8 @@
+             session_jwt: acct.jwt,
+             key,
+             access: t.access,
++            refresh: t.refresh,
++            granted_at: std::time::Instant::now(),
+             scope: t.scope,
+             holder: Holder::new(),
+         }
+@@ -206,6 +210,8 @@
+             session_jwt: acct.jwt,
+             key,
+             access: t.access,
++            refresh: t.refresh,
++            granted_at: std::time::Instant::now(),
+             scope: t.scope,
+             holder: Holder::new(),
+         }

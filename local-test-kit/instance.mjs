@@ -16,8 +16,10 @@ const startup = JSON.parse(readFileSync(startupPath, 'utf8'));
 if (startup.generation !== generation) throw new Error('Instance ownership changed during startup');
 const { control: token } = startup;
 let listening;
+const renewalInterval = process.env.CRATE_FIXTURE_RENEW_SECS;
 const child = spawn(binary, ['local_at_fixture::serve', '--exact', '--nocapture'], {
-  env: { PATH: process.env.PATH, AAK_LOCAL_CONTROL: token, RUST_BACKTRACE: '1' },
+  env: { PATH: process.env.PATH, AAK_LOCAL_CONTROL: token, RUST_BACKTRACE: '1',
+    ...(renewalInterval !== undefined && { CRATE_FIXTURE_RENEW_SECS: renewalInterval }) },
   stdio: ['pipe', 'pipe', 'inherit'],
 });
 

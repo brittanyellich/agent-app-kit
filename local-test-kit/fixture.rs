@@ -10,7 +10,11 @@ use axum::{
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::json;
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 use tokio::{
     net::TcpListener,
     sync::{Mutex, OnceCell},
@@ -23,6 +27,7 @@ const MEMBER_POLICY: &str = "com.atproto.simplespace.defs#memberListPolicy";
 struct Broker {
     pds: TestServer,
     token: String,
+    renewal_interval: Duration,
     leases: Mutex<HashMap<String, Arc<OnceCell<Mutex<Lease>>>>>,
     identities: Mutex<HashMap<String, (String, &'static str)>>,
 }
@@ -158,6 +163,41 @@ async fn member_flags(
     }))
 }
 
+// Called while holding the lease lock, including during refresh token rotation.
+async fn renew(actor: &mut SpaceClient, interval: Duration) -> Result<(), &'static str> {
+    if actor.granted_at.elapsed() < interval {
+        return Ok(());
+    }
+    let refresh = actor
+        .refresh
+        .as_deref()
+        .ok_or("FixtureRefreshUnavailable")?;
+    let scope = format!("atproto {SCOPE}");
+    let flow = crate::oauth::Flow::loopback(&scope, &actor.key);
+    let response = crate::oauth::refresh(&actor.srv, &flow, refresh, &[]).await;
+    if response.status != 200 {
+        return Err("FixtureRefreshFailed");
+    }
+    let tokens = crate::oauth::tokens(&response);
+    actor.access = tokens.access;
+    actor.refresh = tokens.refresh;
+    actor.granted_at = Instant::now();
+    Ok(())
+}
+
+fn credential_claims(token: &str) -> J {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(token.split('.').nth(1).expect("vlPDS issued a JWT"))
+        .unwrap();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+fn credential_expired(token: &str, now: u64) -> bool {
+    credential_claims(token)["exp"]
+        .as_u64()
+        .is_none_or(|expires| expires <= now)
+}
+
 async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Response {
     let id = field(&input, "id");
     let slot = state.leases.lock().await.get(id).cloned();
@@ -171,11 +211,33 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
         credentials,
     } = &mut *lease;
     let role = field(&input, "role");
-    let Some((&actor_role, actor)) = actors.get_key_value(role) else {
+    let Some((&actor_role, _)) = actors.get_key_value(role) else {
         return invalid("role must be owner, member or outsider");
     };
     let action = field(&input, "action");
     let space = field(&input, "space");
+    if action != "create" {
+        let Some(&authority) = spaces.get(space) else {
+            return reply(404, json!({"error":"SpaceNotInLease"}));
+        };
+        if matches!(action, "checkMember" | "members" | "remove" | "revoke")
+            && actor_role != authority
+        {
+            return reply(403, json!({"error":"NotSpaceAuthority"}));
+        }
+        if actor_role != authority && matches!(action, "write" | "put" | "delete") {
+            if let Err(error) =
+                renew(actors.get_mut(authority).unwrap(), state.renewal_interval).await
+            {
+                return reply(503, json!({"error":error}));
+            }
+        }
+    }
+    let actor = actors.get_mut(actor_role).unwrap();
+    if let Err(error) = renew(actor, state.renewal_interval).await {
+        return reply(503, json!({"error":error}));
+    }
+    let actor = &actors[actor_role];
     if action == "create" {
         let read_policy = if input["publicRead"] == true {
             "com.atproto.simplespace.defs#publicPolicy"
@@ -199,15 +261,7 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
         return upstream(response);
     }
 
-    let Some(&authority) = spaces.get(space) else {
-        return reply(404, json!({"error":"SpaceNotInLease"}));
-    };
-    // Keep the broker boundary explicit. vlPDS independently checks the
-    // authority on its member-management and revocation endpoints.
-    if matches!(action, "checkMember" | "members" | "remove" | "revoke") && actor_role != authority
-    {
-        return reply(403, json!({"error":"NotSpaceAuthority"}));
-    }
+    let authority = spaces[space];
     let repo = field(&input, "repo");
     let collection = field(&input, "collection");
     let rkey = field(&input, "rkey");
@@ -302,7 +356,13 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
             if !local(repo) || collection.is_empty() {
                 return invalid("repo must belong to this lease and collection is required");
             }
-            if !credentials.contains_key(&credential_key) || input["fresh"] == true {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs();
+            let cached = credentials.entry(credential_key).or_default();
+            cached.retain(|token| !credential_expired(token, now));
+            if cached.is_empty() || input["fresh"] == true {
                 let delegation = actor.delegation_token(space).await;
                 let Some(token) = delegation.json["token"].as_str() else {
                     return upstream(delegation);
@@ -311,10 +371,7 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
                 let Some(credential) = issued.json["credential"].as_str() else {
                     return upstream(issued);
                 };
-                credentials
-                    .entry(credential_key.clone())
-                    .or_default()
-                    .push(credential.to_owned());
+                cached.push(credential.to_owned());
             }
             let mut query = vec![("space", space), ("repo", repo), ("collection", collection)];
             let method = if action == "read" {
@@ -327,13 +384,7 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
                 "com.atproto.space.listRecords"
             };
             actor
-                .signed_get(
-                    &state.pds.url,
-                    method,
-                    &query,
-                    credentials[&credential_key].last().unwrap(),
-                    repo,
-                )
+                .signed_get(&state.pds.url, method, &query, cached.last().unwrap(), repo)
                 .await
         }
         "revoke" => {
@@ -345,7 +396,7 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
                 .get(&(space.to_owned(), member.to_owned()))
                 .into_iter()
                 .flatten()
-                .map(|token| credential_jti(token))
+                .map(|token| credential_claims(token)["jti"].clone())
                 .collect();
             if jtis.is_empty() {
                 return reply(404, json!({"error":"NoIssuedCredential"}));
@@ -377,14 +428,6 @@ async fn space(State(state): State<Arc<Broker>>, Json(input): Json<J>) -> Respon
     upstream(response)
 }
 
-fn credential_jti(token: &str) -> J {
-    let bytes = URL_SAFE_NO_PAD
-        .decode(token.split('.').nth(1).expect("vlPDS issued a JWT"))
-        .unwrap();
-    let claims: J = serde_json::from_slice(&bytes).unwrap();
-    claims["jti"].clone()
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn serve() {
     let pds = TestServer::spawn_lone(|config| {
@@ -401,6 +444,12 @@ async fn serve() {
     let state = Arc::new(Broker {
         pds,
         token,
+        renewal_interval: Duration::from_secs(
+            std::env::var("CRATE_FIXTURE_RENEW_SECS")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(600),
+        ),
         leases: Mutex::default(),
         identities: Mutex::default(),
     });
@@ -420,4 +469,111 @@ async fn serve() {
         result = axum::serve(listener, app) => result.unwrap(),
         _ = done => {}
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn renewal_preserves_space_proof_and_revocation() {
+    let pds = TestServer::spawn_lone(|config| {
+        config.spaces = true;
+        config.plc_url = "http://127.0.0.1:1".into();
+    })
+    .await;
+    let mut owner = SpaceClient::new(&pds, "renewowner", SCOPE).await;
+    let mut member = SpaceClient::new(&pds, "renewmember", SCOPE).await;
+    let ty = "app.local.fixture.space";
+    let collection = "app.local.fixture.note";
+    let key = "renewal";
+    let space = owner.create_space(ty, key).await;
+    owner
+        .post(
+            "com.atproto.simplespace.putMember",
+            json!({"space":space,"did":member.did,"read":true,"write":false}),
+        )
+        .await
+        .ok();
+    owner
+        .create_record(
+            &space,
+            collection,
+            Some(key),
+            json!({"$type":collection,"text":"unchanged"}),
+        )
+        .await
+        .ok();
+    let original = member.credential(&space).await;
+    let expires = credential_claims(&original)["exp"].as_u64().unwrap();
+    assert!(!credential_expired(&original, expires - 1));
+    assert!(credential_expired(&original, expires));
+    let owner_did = owner.did.clone();
+    let query = [
+        ("space", space.as_str()),
+        ("repo", owner_did.as_str()),
+        ("collection", collection),
+        ("rkey", key),
+    ];
+    let path = "com.atproto.space.getRecord";
+    let before = member
+        .signed_get(&pds.url, path, &query, &original, &owner.did)
+        .await
+        .ok()["cid"]
+        .clone();
+    let dpop = member.key.jkt();
+    let holder = member.holder.did.clone();
+    let mut previous_refresh = member.refresh.clone().unwrap();
+    for _ in 0..2 {
+        renew(&mut member, Duration::ZERO).await.unwrap();
+        assert!(member
+            .refresh
+            .as_deref()
+            .is_some_and(|token| token != previous_refresh));
+        assert!(member.key.jkt() == dpop && member.holder.did == holder);
+        previous_refresh = member.refresh.clone().unwrap();
+    }
+    let fresh = member.credential(&space).await;
+    let jti = |token: &str| credential_claims(token)["jti"].clone();
+    assert_ne!(jti(&original), jti(&fresh));
+    for token in [&original, &fresh] {
+        assert_eq!(
+            member
+                .signed_get(&pds.url, path, &query, token, &owner.did)
+                .await
+                .ok()["cid"],
+            before
+        );
+    }
+    renew(&mut owner, Duration::ZERO).await.unwrap();
+    owner
+        .post(
+            "com.atproto.simplespace.removeMember",
+            json!({"space":space,"did":member.did}),
+        )
+        .await
+        .ok();
+    let service = owner
+        .get(
+            "com.atproto.server.getServiceAuth",
+            &[("aud", &owner.did), ("lxm", REVOKE)],
+        )
+        .await;
+    let response = owner
+        .srv
+        .http
+        .post(format!("{}/xrpc/{REVOKE}", pds.url))
+        .bearer_auth(service.ok()["token"].as_str().unwrap())
+        .json(&json!({"space":space,"credentials":[jti(&original),jti(&fresh)]}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    renew(&mut member, Duration::ZERO).await.unwrap();
+    for token in [&original, &fresh] {
+        member
+            .signed_get(&pds.url, path, &query, token, &owner.did)
+            .await
+            .err(401, "CredentialRevoked");
+    }
+    member
+        .try_credential_at(&pds.url, &space, None)
+        .await
+        .err(400, "UserNotAuthorized");
 }

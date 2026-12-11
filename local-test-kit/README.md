@@ -4,7 +4,7 @@ Run a disposable AT Protocol PDS with private Spaces, an Atmosphere Groups scena
 
 ## Build and run
 
-Use Node.js 22 or later, npm, Git, and a Rust toolchain compatible with the pinned source (`rust-toolchain.toml` requests 1.99.0). Cargo also needs a C/C++ build toolchain, CMake and the tools required by vlPDS's native dependencies. The default build downloads dependencies and needs no account or paid service.
+Use Node.js 22 or later, npm, Git, and a Rust toolchain compatible with the pinned source (`rust-toolchain.toml` requests 1.99.0). Cargo also needs a C/C++ build toolchain, CMake, `patch` and the tools required by vlPDS's native dependencies. The default build downloads dependencies and needs no account or paid service.
 
 ```sh
 npm ci --prefix local-test-kit
@@ -65,7 +65,12 @@ Send JSON with `Authorization: Bearer <descriptor.control>` for the following ro
 | `list` | Same as read without `rkey`, with optional `cursor`. Records use the pinned vlPDS shape with `collection`, `rkey`, `cid`, and `value`. |
 | `revoke` | `space`, `member` (a role). Call as the Space authority after removing membership. Sends actual credential JTI revocation to vlPDS. A subsequent cached read should return `CredentialRevoked`. |
 
-The broker keeps OAuth and proof-of-possession keys inside the harness. It serializes operations per lease so concurrent tests with different lease IDs can run independently. Its up-front write check reads the real authority member list. The raw PDS can accept author-local staging before an authority rejects distribution, so that synchronous refusal is an app-facing broker behavior. Removing membership prevents new credential issuance. Revoking the already-issued credential is a separate check. Use `fresh: true` when you need to exercise the grant again. The broker uses vlPDS test OAuth grants with a 15-minute access lifetime. Start a fresh instance for a new long-running scenario.
+The broker keeps OAuth and proof-of-possession keys inside the harness. It serializes operations per lease so concurrent tests with different lease IDs can run independently. Its up-front write check reads the real authority member list. The raw PDS can accept author-local staging before an authority rejects distribution, so that synchronous refusal is an app-facing broker behavior. Removing membership prevents new credential issuance. Revoking the already-issued credential is a separate check. Use `fresh: true` when you need to exercise the grant again. The broker renews vlPDS OAuth grants on demand after 10 minutes using the original DPoP key and the latest rotated refresh token. It preserves the Space signing key and reissues an expired read credential through the current membership check. A revoked cached credential still fails at vlPDS. Restarting an app against the same descriptor and lease keeps the broker session. Restarting the in-memory kit itself creates a fresh generation. For a restart rehearsal, start a fresh kit with `CRATE_FIXTURE_RENEW_SECS=1`. The default access lifetime is 15 minutes, so leave the renewal override unset for ordinary use. Switching from the old harness requires a new instance. To run the focused regression against the built harness:
+
+```sh
+"${AAK_BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/agent-app-kit/local-at}/vlpds-harness" \
+  local_at_fixture::renewal_preserves_space_proof_and_revocation --exact
+```
 
 ## Evidence and limits
 

@@ -27,6 +27,7 @@ rm "$scratch/source.tar"
 cp "$here/harness.rs" "$scratch/tests/all/main.rs"
 cp "$here/fixture.rs" "$scratch/tests/all/local_at_fixture.rs"
 cd "$scratch"
+patch -p1 < "$here/space-client-renewal.patch" >&2
 export CARGO_TARGET_DIR="$cache/target"
 export CARGO_PROFILE_TEST_OPT_LEVEL=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_STRIP=none
 "${AAK_CARGO:-cargo}" test --locked --no-run --test all ${AAK_CARGO_OFFLINE:+--offline} --message-format=json |

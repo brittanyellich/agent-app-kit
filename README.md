@@ -33,11 +33,24 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
 | Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
 | Bring a shared action to a phone and rehearse it on two clients | [Bring an agent app to mobile](guides/mobile.md) |
+| Test your app against a disposable PDS, private Spaces, Groups and MCP | [Run the local test kit](local-test-kit/README.md) |
 | Review a marketing site or web app before release | [Website launch review skill](skills/website-launch-review/SKILL.md) |
+
+## Test an agent app locally
+
+From the kit checkout, install and build once, then run the acceptance suite on a fresh instance.
+
+```sh
+npm ci --prefix local-test-kit
+sh local-test-kit/build.sh
+npm run acceptance --prefix local-test-kit
+```
+
+If you are testing your own app, copy the [custom manifest](examples/acceptance/custom-manifest.mjs) into your app checkout, point its helper import at the kit checkout, and adapt it to one application operation. Run it with the kit's acceptance runner, or [start a named instance](local-test-kit/README.md#connect-an-app) when your app needs endpoint URLs and leased identities for a longer session. Record the app entry point, the identity that performed the operation, what read back, and which access attempts were denied. [Acceptance commands and examples](docs/example-acceptance.md)
 
 ## Examples by app
 
-Start with the row that matches the action you want an agent to take. The case studies explain the data model, trace one operation, and identify a check you can repeat.
+Start with the row that matches the action you want an agent to take. The case studies explain the data model, trace one operation, and identify a check you can repeat. Run the [local example acceptance scenarios](docs/example-acceptance.md) to exercise those boundaries with disposable accounts. The [local Group Host guide](docs/local-group-host.md) shows how to point existing Groups clients at the kit.
 
 | App | Pattern to borrow | GitHub repository | Public app URL |
 | --- | --- | --- | --- |

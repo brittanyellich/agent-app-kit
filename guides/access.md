@@ -43,7 +43,12 @@ as the group.
    A group-only host such as `groups.grain.social` can return HTTP 501 from
    `com.atproto.server.createAccount` for personal signup. Register the test
    accounts on a personal PDS that supports the required Space and OAuth
-   operations. Obtain an invite code if that PDS requires one.
+   operations. Obtain an invite code if that PDS requires one. A
+   Bluesky-hosted personal PDS implements
+   `com.atproto.space.getDelegationToken`, which supports the member side
+   of the credential flow. Verify a live read separately using the member's
+   delegation token and a credential from the Space authority. The hosted
+   rehearsal's member read is still pending.
 3. Pick a Space type whose published Lexicon resolves on the host and a stable
    record key. Use the same target throughout discovery, creation, and
    readback. Its address is `at:space/<group-did>/<space-type>/<key>`.
@@ -150,13 +155,24 @@ const scope = [
    when denial takes effect. Revoke the test app grant after the rehearsal.
    [Kit acceptance scenarios](../docs/example-acceptance.md#exercise-space-renewal-and-discovery-separately)
 
+### Retry a seed write after `ScopeMissing`
+
+The hosted rehearsal's first seed write returned `403 ScopeMissing`. The
+admin re-approved the app with `collection=social.crate.experimental.document`
+and `action=create` for the same group authority and `skey`. With that grant,
+the app created one README record as the group and read it back via
+`com.atproto.space.listRecords`. Use your app's published record collection
+in the scope example above. Check the returned grant before retrying. If a
+previous write's outcome is uncertain, reconcile its original record key
+before making another write.
+
 ### Troubleshoot group Space setup
 
 | Symptom | Check |
 | --- | --- |
 | Approval link expires or the console rejects the request | Generate a fresh PAR URL, confirm the issuer, and keep the loopback listener running until callback. |
 | The group is missing from the picker or the session subject is wrong | Check the login hint, the selected group, its host, and the signed-in admin's membership. Stop if the returned DID differs from the intended group. |
-| Approval succeeds and a call returns `ScopeMissing` | Inspect the granted scope, including target authority, key, collection, and action. The hosted rehearsal created the Space successfully but a record write returned 403 with no explicit grant for its collection. Request that collection and test the write separately. |
+| Approval succeeds and a call returns `ScopeMissing` | Inspect the granted scope, including target authority, key, collection, and action. If a seed write lacks its collection grant, re-approve with that collection and the original authority and key. |
 | `NotAuthorized` or `Forbidden` | Check the approving member's current roles and the Space policy for the specific operation. |
 | `UnsupportedPolicy` or `PolicyMismatch` | Check the deployed host's supported policy types and use the member-list methods only for a memberspace. |
 | Create times out or returns `SpaceAlreadyExists` | Read the same address and compare its policy before retrying. Keep the original key. |

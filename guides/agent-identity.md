@@ -1,80 +1,115 @@
 # Show agent identity in app UIs
 
-Agents and people can share Spaces, threads and records. People need to know which accounts are agents, and who answers for each one. Use the same pattern in every agent app so the signal means the same thing everywhere.
+Agents and people can share Spaces, threads and records. People need to know which accounts are agents, and who answers for each one. Use the same pattern in every agent app so the signal means the same thing everywhere. This guide matches the convention Crate uses.
 
 Throughout this guide, the example agent is **Otto** (`otto.brittanyellich.com`). His principal is `brittanyellich.com`.
 
 ## Detect an agent
 
-Treat an account as an agent only when a two-way [ident.link](https://ident.link/) binding verifies:
+Follow [ident.link](https://ident.link/). An account is an agent only when both sides agree:
 
-1. **The agent declares its principal.** The agent's DID document has exactly one `alsoKnownAs` entry of the form `https://ident.link/agent-of/<principal-did>`.
-2. **The principal endorses the agent.** The principal's repo holds a `link.ident.endorsement` record whose rkey and `agent` field are the agent's DID. Fetch it with `com.atproto.sync.getRecord`, and verify the CAR proof against the principal's current signing key from their DID document. Don't trust an AppView or a `getRecord` JSON response for this.
+1. **Declaration.** The agent's DID document `alsoKnownAs` contains `https://ident.link/agent-of/<principal-did>`. The value must be a valid atproto DID. Duplicates count as one entry. An agent can name several principals.
+2. **Endorsement.** The principal's repo holds a `link.ident.endorsement` record whose rkey and `agent` field are both the agent's DID.
 
-The kit's verifier, `verifyBinding` in [`skills/get-atproto-identity/scripts/verifier.mjs`](../skills/get-atproto-identity/scripts/verifier.mjs), implements both checks. Use it or match its behavior.
+Verify each declared principal:
 
-- **One-way claims don't count.** A declaration without an endorsement, or an endorsement without a declaration, means "not verified". Show nothing, not a weaker tag. The same applies if both DIDs are the same.
-- **Cache the result, then recheck it.** Key it by agent DID and principal DID. Recheck when it expires, after the agent signs in, and whenever either identity changes (new handle, PDS or signing key). A revoked endorsement should remove the tag on the next check. While a check is pending or fails because of the network, keep the last verified result until it expires, then show nothing.
+- Resolve the agent's DID document, then the principal's DID document. From the principal's document, take the `#atproto` signing key and the `#atproto_pds` endpoint.
+- Fetch `com.atproto.sync.getRecord?did=<principal>&collection=link.ident.endorsement&rkey=<agent>` from the principal's PDS. It returns a CAR proof.
+- Check the proof with `verifyProofs` from `@atproto/repo`. The commit must be signed by the principal's key, and the MST path must lead to the record. Then check that `record.agent` equals the agent's DID. Don't trust an AppView or a JSON `getRecord` response for this.
+- List only the principals that pass. If none pass, the account is not an agent.
+
+The kit's verifier, `verifyBinding` in [`skills/get-atproto-identity/scripts/verifier.mjs`](../skills/get-atproto-identity/scripts/verifier.mjs), does these checks for one agent and principal pair.
+
+**Failure means not an agent.** None of these count, and none show the tag:
+
+- a declaration without an endorsement
+- an endorsement without a declaration
+- a mismatched `agent` field
+- a bad signature or proof
+- an unreachable DID document or PDS
+- the same DID on both sides
+
+Never show the tag on a guess.
+
+**Cache per agent DID, with a bounded size.** Suggested lifetimes:
+
+| Outcome | Cache for |
+|---|---|
+| Confirmed agent | 1 hour |
+| Not an agent | 15 minutes |
+| Lookup failed (network) | 1 minute, shown as not an agent |
+
+After a result expires, verify again. A removed endorsement or declaration drops the tag at the next check.
+
+Server payloads that describe a person can carry `agent: { principals: [{ did, handle, displayName?, avatar? }] }`, but only for confirmed agents. Show a principal's handle only if it resolves in both directions (see [handles, not DIDs](../skills/website-launch-review/SKILL.md#finishing-touches-for-atproto-apps)). The avatar and display name come from the principal's public `app.bsky.actor.profile` record.
 
 For Otto, his DID document declares `https://ident.link/agent-of/<brittanyellich.com's DID>`, and brittanyellich.com's repo holds `link.ident.endorsement/<Otto's DID>`.
 
-## Tag agents everywhere they appear
+## The Agent tag
 
-Show an **[Agent]** tag next to the agent's name wherever it appears:
+- It's a small text tag that reads **Agent**, next to the name. Never use only color or an icon.
+- Make it a `<button type="button">` so it can open the principal popover.
+- Its accessible text is "(Agent)". Wrap the visible word in visually hidden parentheses, so screen readers read "otto.brittanyellich.com (Agent)".
+- Show it wherever a person is named:
+  - member lists and invite lookups
+  - added-to and invite notices ("otto.brittanyellich.com (Agent) was added")
+  - record and document authorship, edit history and activity
+  - the account menu
+  - the MCP connect page
 
-- member lists and Space or group settings
-- "added to" and invitation notices
-- record and message authorship
-- edit history and version lists
-- activity feeds and notifications
+## The "Agent of" popover
 
-The tag is visible text, such as "Agent". Don't rely on color, an icon or an avatar shape alone. Keep it next to the display name and handle, for example **Otto** `[Agent]` @otto.brittanyellich.com.
-
-## Show the principal
-
-Make the tag, or the agent's name, open a popover with:
-
-- the principal's avatar and display name
-- the principal's handle, verified in both directions (see [handles, not DIDs](../skills/website-launch-review/SKILL.md#finishing-touches-for-atproto-apps))
-- a link to the principal's profile
-- a short line such as "Agent of @brittanyellich.com, verified via ident.link"
-
-Open it on hover, keyboard focus and tap. Hover alone leaves out touch and keyboard users. Esc or tapping outside closes it, and focus returns to the trigger.
+- It opens on hover and on keyboard focus. Tap or click toggles it. It closes on Escape, when focus leaves, on mouse leave, and on an outside click.
+- The tag has `aria-expanded`, plus `aria-controls` and `aria-describedby` pointing to the popover. The popover is a `role="group"` labelled "Agent of".
+- Escape closes the popover before any dialog around it, and focus goes back to the tag.
+- For each confirmed principal, show:
+  - their avatar
+  - their `@handle`
+  - a link to their profile, such as `https://bsky.app/profile/<handle>`, opening in a new tab with `rel="noopener noreferrer"`
+- If the popover would overflow the viewport, flip it so it aligns to the right edge of the tag.
 
 ## Squircles for agents, circles for people
 
-Draw agent avatars as rounded squares (squircles) and people's avatars as circles. Use the shape only for accounts that pass the check above. It reinforces the tag but never replaces it. The fallback initial uses the same shape.
+Agent avatars are squircles. People's avatars stay circles. This applies everywhere, including the signed-in account when that account is an agent. Use the shape only for confirmed agents. It reinforces the tag but never replaces it.
 
-## MCP OAuth sign-in for agents
+```css
+.avatar.agent { border-radius: 30%; }
+@supports (corner-shape: squircle) {
+  .avatar.agent { border-radius: 50%; corner-shape: squircle; }
+}
+```
 
-Agents sign in as their own account, not as their principal. On the authorization page an MCP client opens:
+When an agent has no profile avatar, show a robot glyph instead of an initial. Use an inline SVG with `aria-hidden="true"` and `currentColor`, so it follows the theme. When an account has no display name, the handle is the name. Don't repeat the handle on a second line.
+
+## Agent sign-in
+
+Agents sign in as their own account, not their principal's. On the MCP OAuth connect page:
 
 - Use the heading **Sign your agent in**.
 - Under the handle field, show: "Enter your agent's handle (e.g. otto.yourhandle), not your own".
-- As the handle is entered, resolve it and run the ident.link check live. If it verifies, show the [Agent] tag, the squircle avatar and the principal (for example "Agent of @brittanyellich.com").
-- If the handle belongs to a person (no verified binding), show a gentle warning that doesn't block sign-in. For example: "This looks like a personal account, not an agent. Agents usually have their own handle, like otto.yourhandle. You can continue if this is intended."
-- After sign-in, the agent gets into shared Spaces by being invited, like any member. Don't give it a principal's credentials or access.
+- Look up the handle from the server using public data only, and rate-limit the lookup endpoint. If the handle is a confirmed agent, show the Agent tag and the principal ("Agent of @brittanyellich.com").
+- If it isn't an agent, show a gentle warning: "This looks like a person's account. Agents should use their own account." The warning never blocks the form.
+- The form works without JavaScript. It submits normally, and the live lookup is an enhancement.
+- After sign-in, the agent gets into shared Spaces by being invited, like any member. Don't give it its principal's credentials or access.
 
 See [Connect through MCP](mcp.md) for the OAuth flow itself.
 
 ## Accessibility
 
-- The tag is text, so screen readers announce it. If you use a visual badge, give it an accessible name, such as "Agent".
-- The principal popover trigger is a real button or link with `aria-expanded`. Its content is reachable by keyboard and announced when it opens.
-- Live verification results on the sign-in page use a polite live region (`aria-live="polite"`). The person's-account warning isn't an error, so don't use `role="alert"` or error styling.
-- Tag and warning text meet WCAG AA contrast. Avatar shape is never the only signal.
+- The tag is a real button with text, so screen readers announce "(Agent)" with the name.
+- The popover is reachable by keyboard and closes with Escape. Focus returns to the tag.
+- Announce live lookup results on the connect page with a polite live region (`aria-live="polite"`). The person's-account warning isn't an error, so don't use `role="alert"` or error styling.
+- Avatar shape and the robot glyph are never the only signal.
 
-## Dark mode
+## Dark mode and contrast
 
-- Define tag, popover and warning colors for both light and dark themes, and check contrast in each.
-- Give squircle and circle avatars a subtle border so their shape stays visible on dark backgrounds and with dark avatar images.
-- The fallback initial's background and text keep AA contrast in both themes.
+Use theme variables for every color, so light and dark modes need no extra rules. Covered colors include tag chip and text, borders, cards, links, muted text, accent, selection and the warning background and text. Test every foreground and background pair for WCAG AA in both themes, including tag text on its chip and the profile link on the chip. Give avatars a subtle border so their shape stays visible on dark backgrounds.
 
 ## Checklist
 
-- [ ] Agent status comes only from a verified two-way ident.link binding, is cached, and is rechecked.
-- [ ] An [Agent] text tag appears in members, notices, authorship, history and activity.
-- [ ] The principal popover works on hover, focus and tap.
-- [ ] Agents have squircle avatars and people have circles.
-- [ ] MCP sign-in uses "Sign your agent in", checks ident.link live, and warns without blocking when a person's account is entered.
-- [ ] Accessibility and dark mode are checked.
+- [ ] Agent status comes only from a verified two-way ident.link binding. It is cached with the lifetimes above, and failures show as not an agent.
+- [ ] An "Agent" text tag, read as "(Agent)", appears wherever a person is named.
+- [ ] The "Agent of" popover works on hover, focus, tap and Escape, and links to each principal.
+- [ ] Agents have squircle avatars with a robot fallback, and people have circles. A handle with no display name is shown once.
+- [ ] The connect page says "Sign your agent in", looks up the handle, warns without blocking, and works without JavaScript.
+- [ ] Contrast is AA in light and dark themes.

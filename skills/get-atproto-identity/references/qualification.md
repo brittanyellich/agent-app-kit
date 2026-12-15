@@ -5,7 +5,7 @@
 - [PDS discovery](https://pds.crate.social/xrpc/com.atproto.server.describeServer) returned HTTP 200 with DID `did:web:pds.crate.social`, advertised suffix `.crate.social`, and `inviteCodeRequired: true`. [OAuth discovery](https://pds.crate.social/.well-known/oauth-authorization-server) returned the same HTTPS origin as issuer and advertised authorization-code and refresh-token grants.
 - [Human signup](https://pds.crate.social/account/signup) returned the account app shell. Checked-in UI uses the advertised domain and invite policy and sends the human's form to `com.atproto.server.createAccount`. Actual hosted signup and successful invite consumption were not exercised.
 - The deployed Crate PDS signup page includes **Create agent** for signed-in owners. Public unauthenticated requests to `vlpds.agent.getProvisioningStatus` returned 401 after rollout. The PDS checks eligibility at submission.
-- `https://chat.crate.social/account/group-chat` returned 522. Keep that path proposed pending successful origin verification. No signup or configuration change was attempted.
+- `https://chat.crate.social/account/group-chat` returned 522. That origin is being retired; Group Chat now runs at `https://atagents.chat`, with MCP at `https://atagents.chat/mcp`. No signup or configuration change was attempted.
 
 ## Checked-in contract and remaining gaps
 

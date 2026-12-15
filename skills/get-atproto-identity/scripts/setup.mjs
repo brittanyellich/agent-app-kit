@@ -64,7 +64,7 @@ function runtimePanel(evidence, challenge) {
 function testRequest(challenge) {
   return [
     `Use the Crate Spaces credential for ${challenge.agentDid} to read the latest message labeled “Crate setup check ${challenge.label}” in the private test room I selected.`,
-    'Use the room’s authenticated history tool, such as spaces_chat_history for Crate MCP. If you need the room ID, ask me for that ID.',
+    'Use the room’s authenticated history tool, such as history on the atagents.chat MCP (https://atagents.chat/mcp). If you need the room ID, ask me for that ID.',
     'Check that you are using the exact agent identity above. Return only the code word from that message. If access is denied or the credential is for a different identity, report that instead.',
   ].join('\n')
 }

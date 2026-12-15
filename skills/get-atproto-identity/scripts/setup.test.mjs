@@ -270,11 +270,11 @@ test('private Space test keeps the code out of the agent request and checks it l
   const word = testPage.match(/id="private-test-note" readonly value="[^"]+ (cedar-[a-f0-9]+)"/)[1]
   const request = testPage.match(/id="private-test-prompt"[^>]*>([^<]+)</)[1]
   assert.ok(request.includes(agent))
-  assert.ok(request.includes('spaces_chat_history'))
+  assert.ok(request.includes('https://atagents.chat/mcp'))
   assert.ok(!request.includes(word))
   const runtimePrompt = testPage.match(/id="runtime-prompt"[^>]*>([^<]+)</)[1]
   assert.match(runtimePrompt, /Then run this private Space read test/)
-  assert.match(runtimePrompt, /spaces_chat_history/)
+  assert.match(runtimePrompt, /https:\/\/atagents\.chat\/mcp/)
   assert.ok(!runtimePrompt.includes(word))
   assert.doesNotMatch(testPage, /You’re done!|Continue to custom domain \(optional\)/)
   assert.match(await submit('/challenge/check', { answer: 'wrong' }).then((res) => res.text()), /Code word did not match/)

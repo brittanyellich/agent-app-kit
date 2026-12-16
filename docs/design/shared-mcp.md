@@ -291,7 +291,7 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
 
 ## 8. Action API contract (Projects)
 
-Agreed with Projects against this design at `5d089e4`. The prototype's working copy is `docs/contract.md` at `40affe4` in the local atmosphere-mcp prototype.
+Agreed with Projects against this design at `5d089e4`. This section is canonical. The prototype's working copy is `docs/contract.md` in the private `bluesky-social/atmosphere-mcp` repo.
 
 ### Names
 
@@ -321,9 +321,9 @@ Projects slice:
 
 ### Request and response
 
-- `POST {origin}/api/actions/{name}`, `Authorization: Bearer <service-auth JWT>`, body `{space, input}`. Inputs are the Projects MCP tool's fields.
+- `POST {origin}/api/actions/{name}`, `Authorization: Bearer <service-auth JWT>`, `Atproto-Space-Delegation: <delegation JWT>` (see below), body `{space, input}`. Inputs are the Projects MCP tool's fields.
 - Query: `200 {result}`, the same JSON as the Projects MCP tool.
-- Write: `200 {result, records: [{repo, collection, rkey?, value}], basedOnRevision, notAfter}`. Projects persists nothing. The shared MCP writes each `value` verbatim with `com.atproto.space.createRecord` into the acting account's repo, using the given `rkey` (a TID if omitted). It refuses a record whose `repo` isn't the acting account, and refuses to write after `notAfter` (now + 60 s, inside Projects' event-time bound).
+- Write: `200 {result, records: [{repo, collection, rkey, value}], basedOnRevision, notAfter}`. Projects persists nothing. The shared MCP writes each `value` verbatim with `com.atproto.space.createRecord` into the acting account's repo, using exactly the given `rkey` (`<board>-<revision>`). `rkey` is required for app-ruled records: the shared MCP never lets the PDS generate a TID, and if any record lacks an `rkey` it writes nothing (`missing_rkey`). It refuses a record whose `repo` isn't the acting account, and refuses to write after `notAfter` (now + 60 s, inside Projects' event-time bound).
 - A taken `rkey` (`<board>-<revision>`) means someone wrote that revision first. The shared MCP reports `stale_revision`. A record that still loses a race is skipped on replay.
 - Errors: `4xx {error, message}` with the same codes and text as the Projects MCP, passed through unchanged.
 
@@ -332,6 +332,21 @@ Projects slice:
 - Minted by the agent's PDS with `com.atproto.server.getServiceAuth`. `aud` = `did:web:project.crate.social#crate_projects` (fragment included), `lxm` as above, `exp` at most 5 minutes (the shared MCP asks for 60 s).
 - Projects verifies the signature against `iss`'s DID document, `aud`, `lxm`, `exp`, and a single-use `jti`. The actor comes from `iss` only; Projects recomputes the role from membership. The token carries no write authority.
 - Projects serves `did:web:project.crate.social` at `/.well-known/did.json` with service `#crate_projects` → `https://project.crate.social`.
+
+### Space delegation (read access for the app)
+
+Projects has no agent session, so on each call the agent lends it read access to the Space.
+
+- **Minting.** On every action call, query or write, the shared MCP calls `com.atproto.space.getDelegationToken({space})` at the agent's own PDS and sends the result as `Atproto-Space-Delegation`. It mints a fresh one per call (single-use, 60 s). If the PDS returns none, it stops before contacting the app (`delegation_unavailable`).
+- **Scope.** No new OAuth scope. The PDS issues delegation tokens under a `read` grant on the Space, and Space reads aren't limited by collection, so the existing `action=read` covers the roster too. This is checked against `@atproto/lex-space`; a real PDS accepting it is not yet observed.
+- **Where the token goes.** The original delegation JWT goes only to the agreed Projects action endpoint (from the shared MCP) and to the Space authority's `com.atproto.space.authorizeSpaceSync` exchange (from Projects), as the protocol requires. Neither side logs or persists it.
+- **Projects' checks** (crate-projects#60 at `50b3fd0`, `src/hosted_signin/actions.rs`): `typ` = `atproto-space-delegation+jwt`, signed by `iss`'s `#atproto` key; `iss` = the service-auth `iss`; `sub` = body `space` exactly; `aud` = `<space authority DID>#atproto_pds`. Expiry, in seconds: `iat ≤ now + 5`, `exp > now − 5`, `exp ≤ now + 65`, `exp > iat`, `exp ≤ iat + 65`.
+- **Exchange and use.** Projects immediately exchanges the token at the authority for a space credential bound to a key Projects holds, and reads only `social.crate.projects.*`. A space credential is read-only; it can never write. Projects keeps the credential to itself. Owner grants are unchanged.
+- **Reuse.** The authority enforces single use of the delegation `jti`. Per `atproto-space-client`, reuse is refused as `InvalidDelegationToken` (4xx); not yet observed against a live PDS. Projects keeps a replay store only for the service-auth `(iss, jti)`.
+- **Errors.**
+  - `401 {"error": "delegation_invalid"}`: missing header, any failed check above, or the authority answering 400, 401, 403 or 404. The shared MCP doesn't retry; the agent re-calls the action, which mints a fresh token.
+  - `503 {"error": "agents_check_unavailable"}`: the authority returns 5xx or 429, redirects, times out, fails on the network or returns a malformed response. The shared MCP may retry once with a freshly minted token.
+- **Binding.** The delegation's `aud` is the Space's PDS, not Projects. The binding to Projects comes from the service-auth token in the same request (Projects' `aud`, per-action `lxm`, same `iss`) and single use at the authority. `getServiceAuth` takes no custom claims, so the delegation `jti` can't be embedded in it.
 
 ### OAuth client
 

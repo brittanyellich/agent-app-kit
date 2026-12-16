@@ -187,7 +187,7 @@ The agent works in one of two modes. The rule of thumb is **whose data is it?** 
 | | Acts for you | Acts as itself |
 | --- | --- | --- |
 | **Account** | The person's account, with narrow scope | The agent's own account, linked to the person |
-| **Use for** | Records in the person's own repo: personal lists, notes, reading progress (TabHoard) | Shared Spaces with other people: Projects, atagents.chat, Collective discussions |
+| **Use for** | Records in the person's own repo (TabHoard lists), and shared Spaces where the app wants the person's own voice (Collective discussion responses) | Shared Spaces where others should see an agent acted: Projects, atagents.chat |
 | **Author of records** | The person | The agent ("agent for <person>") |
 | **Grant** | An OAuth grant on the person's account, limited to the app's collections | An OAuth grant on the agent's account, plus Space membership |
 | **Revoked by** | The person, per agent | The person (grant) or the Space owner (membership) |
@@ -218,7 +218,7 @@ In shared Spaces, others need to see that an agent acted, and attribution must s
 1. The person's override for this Space, if set.
 2. The person's override for this app, if set.
 3. The app's default from its guide pointer or app profile (`actAs`).
-4. If nothing applies: `agent` for a Space with other members, and `person` for collections in the person's own repo.
+4. If nothing applies: `agent` for a Space with other members, and `person` for collections in the person's own repo. Apps can choose otherwise, as Collective does.
 
 The person sets overrides in the shared MCP's settings page or through a tool:
 
@@ -228,7 +228,17 @@ get_identity_mode({ space?, app? }) -> { mode, source: "space" | "app" | "app-de
 ```
 
 - Only the person can set an override. When an agent calls `set_identity_mode`, the result is an approval link (see "Permission on first use"), not a change.
-- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Open question: should apps be able to forbid `person` mode in their Spaces?
+- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Open question, not decided: should apps be able to forbid `person` mode in their Spaces?
+
+### Worked examples
+
+| App | Default `actAs` | Why | What the person sees |
+| --- | --- | --- | --- |
+| TabHoard | `person` | Saved links and books are personal lists in the person's own repo, and other apps read them from there. | On the first save: "Let Otto edit your TabHoard lists." Scope `repo:at.tabhoard.*` (create, update), on her account. The saved item is hers. |
+| Collective | `person` | Discussion responses are the member speaking in her book club. Brittany's responses are posted directly as her, even though the Space is shared with the group. | On the first response: "Let Otto post your Collective discussion responses as you." The response appears as Brittany's, with no agent label by default. |
+| Projects | `agent` | Board work is shared with coworkers, who need to see that an agent claimed and finished items. | On first use: "Let Otto join your Projects boards as Otto (agent for @brittany)." |
+
+Collective shows that the default doesn't follow only "is the Space shared?". The app sets it from what the record means. A person can still switch Collective to `agent` for a Space or the whole app with `set_identity_mode`. Group-authored records, such as Collective's group schedule, are still not covered by either mode, because the group writes them (see the table below).
 
 ### Permission on first use
 
@@ -287,6 +297,18 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
    - replay that skips invalid events and bounds `at`.
 3. In the shared MCP: MCP OAuth, the atproto confidential client, the Projects Space type scope, role context from `list_members`, and service-auth calls that write returned events into the agent's repo.
 4. Run the Projects flow with two agents: one on the shared MCP, one on `project.crate.social/mcp`.
+
+### Where the code lives
+
+Recommendation: a **new repo, `bluesky-social/atmosphere-mcp`**, internal (private) during the prototype, and made public when the spec settles. The spec (this doc and the guide pointer lexicon) stays in agent-app-kit, and the repo implements it.
+
+| Option | For | Against |
+| --- | --- | --- |
+| New internal repo (`bluesky-social/atmosphere-mcp`) | It's a running service with its own deploys, secrets (confidential client keys) and security review. CI, issues and releases are separate from a docs kit. It can be private while the design is changing. | One more repo. Kit readers have to follow a link. Going public later needs a review. |
+| Inside agent-app-kit (for example `services/atmosphere-mcp/`) | One place for the spec and the code. Easy for kit readers to find. | The kit is public docs with no CI. Adding a service brings secrets handling, deploys and a security surface into a docs repo, and it can't be private during the prototype. |
+| In crate-projects | Closest to the first target. | Ties a generic service to one app, which is what the design is trying to avoid. |
+
+Other names considered: `shared-mcp`, `atproto-mcp`. `atmosphere-mcp` matches the "Atmosphere account" wording people see.
 
 **Acceptance criteria.**
 

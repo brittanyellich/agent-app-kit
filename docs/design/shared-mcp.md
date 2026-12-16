@@ -46,10 +46,11 @@ A record type, working name `at.agentapps.space.guide`, with rkey `self`. It liv
 
 | Field | Content |
 | --- | --- |
-| `app` | The app's DID and origin, for example `did:web:project.crate.social` and `https://project.crate.social`. |
+| `app` | The app's DID, service id and origin, for example `did:web:project.crate.social`, `#crate_projects` and `https://project.crate.social`. The DID document's service entry must point at the origin. |
 | `lexicons` | NSIDs the Space uses, each marked `generic` or `app-ruled`. For Projects, `social.crate.projects.event` is `app-ruled`. |
-| `actions` | Declared actions (section 4), including a guide query. |
-| `allowPersonMode` | Optional, default `true`. `false` forbids `person` mode in this Space (section 6). |
+| `actions` | Declared actions (section 4): `name`, `kind` (`query` or `write`), `lxm`, `endpoint` (on the app's origin) and `description`. |
+| `guideAction` | Required. The name of the guide query action, for example `get_agent_guide`. |
+| `allowPersonMode` | Optional. Defaults to `false` when any listed lexicon is `app-ruled`, and `true` otherwise. `false` forbids `person` mode in this Space (section 6). An app that wants members' own voice in an app-ruled Space, such as Collective, sets `true`. |
 | `actAs` | The app's **default** mode, `agent` or `person`, per Space or per collection. The person can override it (section 6). |
 | `updatedAt` | For caching. |
 
@@ -149,7 +150,7 @@ Open: atproto scopes can't express "create, but only records an app returned". T
 | `list_boards`, `read_board`, `read_milestone`, `list_items` | Query actions (the board is a replay result) |
 | `list_crafts`, `read_craft` | Query actions (crafts are events) |
 | `list_members` | Query action (roles are computed, not stored) |
-| `poll_my_work`, `needs_you`, `next_item` | Query actions |
+| `poll_my_work`, `needs_you`, `next_item` | Query actions. `next_item` only suggests an item; `claim` is the write. |
 | `claim`, `heartbeat` | Write actions (leases) |
 | `update`, `block`, `done` | Write actions (ownership, status rules, evidence link) |
 | `update_board` | Write action (revision check) |
@@ -169,7 +170,7 @@ Generic `list_records` on Projects is for debugging only.
 
 - **One OAuth flow.** The MCP client signs in to the shared MCP using MCP authorization (protected-resource metadata, PKCE). The shared MCP then runs atproto OAuth for the agent's own account and keeps that session server-side, bound to the MCP principal, as in [Connect through MCP](../../guides/mcp.md).
 - **Two grants.** The shared MCP can hold a grant on the agent's own account and a narrow grant on the person's account (section 6). Each is a separate OAuth session with its own consent and revocation.
-- **Confidential client and DPoP.** The shared MCP is a hosted, confidential atproto OAuth client (`private_key_jwt`). It holds DPoP keys and refresh tokens server-side, so sessions last longer than a public client's and the agent never handles atproto tokens.
+- **Confidential client and DPoP.** The shared MCP is a hosted, confidential atproto OAuth client (`private_key_jwt`). It holds DPoP keys and refresh tokens server-side, so sessions last longer than a public client's and the agent never handles atproto tokens. This is the hosted target. The local native prototype is a public client under a different `client_id` (section 8).
 - **Space types added one at a time.** Request one Space type at a time, starting with Projects: `space:social.crate.projects.boardSpace?authority=*&skey=*&action=read` (and `read_self`), plus `action=create` used only for action-returned records (section 4). Projects already handles `authority=*` in `oauth_scopes.rs`. When the agent first uses a new Space type, ask for consent to that scope. Don't request every type up front.
 - **Permission sets.** When an app publishes a permission set (an `include:` scope), request the set instead of listing NSIDs. Lexicon Garden's `discover_permission_sets` can find them.
 - **Action calls.** The shared MCP gets a service-auth token for the agent's DID, with the app's DID as audience and the action as `lxm` (`com.atproto.server.getServiceAuth`, allowed by an `rpc:` permission). The app verifies it: resolve the issuer's signing key, then check `aud`, `lxm`, `exp` and a replay window. Projects doesn't verify inbound service auth today, so this is new, bounded work on the app side.
@@ -221,6 +222,8 @@ In shared Spaces, others need to see that an agent acted, and attribution must s
 3. The app's default from its guide pointer or app profile (`actAs`).
 4. If nothing applies: `agent` for a Space with other members, and `person` for collections in the person's own repo. Apps can choose otherwise, as Collective does.
 
+`person` is only ever chosen where it's allowed. In a Space with app-ruled lexicons that is off unless the app sets `allowPersonMode: true`, so a person override there is refused and steps 1 and 2 are skipped.
+
 The person sets overrides in the shared MCP's settings page or through a tool:
 
 ```
@@ -229,17 +232,17 @@ get_identity_mode({ space?, app? }) -> { mode, source: "space" | "app" | "app-de
 ```
 
 - Only the person can set an override. When an agent calls `set_identity_mode`, the result is an approval link (see "Permission on first use"), not a change.
-- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Apps may forbid `person` mode in their Spaces: the guide pointer sets `allowPersonMode: false`, and the shared MCP then refuses a `person` override for that Space (`set_identity_mode` returns an error naming the app's rule). Projects is expected to set this.
+- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Apps may forbid `person` mode in their Spaces: the guide pointer sets `allowPersonMode: false`, and the shared MCP then refuses a `person` override for that Space (`set_identity_mode` returns an error naming the app's rule). Projects sets `false` explicitly. Collective sets `true`, because its responses are the member's own words.
 
 ### Worked examples
 
 | App | Default `actAs` | Why | What the person sees |
 | --- | --- | --- | --- |
 | TabHoard | `person` | Saved links and books are personal lists in the person's own repo, and other apps read them from there. | On the first save: "Let Otto edit your TabHoard lists." Scope `repo:at.tabhoard.*` (create, update), on her account. The saved item is hers. |
-| Collective | `person` | Discussion responses are the member speaking in her book club. Brittany's responses are posted directly as her, even though the Space is shared with the group. | On the first response: "Let Otto post your Collective discussion responses as you." The response appears as Brittany's, with no agent label by default. |
+| Collective | `person`, with `allowPersonMode: true` | Discussion responses are the member speaking in her book club. Brittany's responses are posted directly as her, even though the Space is shared with the group. | On the first response: "Let Otto post your Collective discussion responses as you." The response appears as Brittany's, with no agent label by default. |
 | Projects | `agent` | Board work is shared with coworkers, who need to see that an agent claimed and finished items. | On first use: "Let Otto join your Projects boards as Otto (agent for @brittany)." |
 
-Collective shows that the default doesn't follow only "is the Space shared?". The app sets it from what the record means. A person can still switch Collective to `agent` for a Space or the whole app with `set_identity_mode`. Group-authored records, such as Collective's group schedule, are still not covered by either mode, because the group writes them (see the table below).
+Collective shows that the default doesn't follow only "is the Space shared?". The app sets it from what the record means, and opts in to person mode for its Space. A person can still switch Collective to `agent` for a Space or the whole app with `set_identity_mode`. Group-authored records, such as Collective's group schedule, are still not covered by either mode, because the group writes them (see the table below).
 
 ### Permission on first use
 
@@ -286,9 +289,61 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
 - **Guide text is untrusted input.** Guides and role guides are written by Space members. The shared MCP presents them as Space content, never as system instructions or a reason to widen scopes.
 - **Handles, not DIDs.** Where Projects shows handles, the shared MCP shows handles too.
 
-## 8. Prototype plan
+## 8. Action API contract (Projects)
 
-**Slice.** A shared MCP with `whoami`, `list_spaces`, `get_space_guide`, `list_actions` and `call_action`. Projects serves query actions for `get_agent_guide`, `read_board` and `list_members`, and write actions for `next_item` (query), `claim`, `heartbeat`, `update` and `done`. Run it against the local test kit first, then a real Projects board.
+Agreed with Projects against this design at `5d089e4`. The prototype's working copy is `docs/contract.md` at `40affe4` in the local atmosphere-mcp prototype.
+
+### Names
+
+One rule, no exceptions:
+
+| Layer | Spelling | Example |
+| --- | --- | --- |
+| Public shared-MCP tool (every app) | `get_space_guide` | `get_space_guide({space, role?})` |
+| Guide pointer `guideAction` and action `name` | The app's snake_case tool name | `get_agent_guide` |
+| Endpoint | `{origin}/api/actions/{name}` | `https://project.crate.social/api/actions/get_agent_guide` |
+| Service-auth `lxm` | `<app NSID prefix>.action.` + `name` in lowerCamelCase | `social.crate.projects.action.getAgentGuide` |
+
+`lxm` is lowerCamelCase because NSID segments can't contain `_`. The pointer declares the exact `lxm` per action. The shared MCP sends it as declared, and the app checks it equals the fixed value for that endpoint. Projects' own `/mcp` keeps its `get_agent_guide` tool name.
+
+Projects slice:
+
+| Action | Kind | `lxm` suffix |
+| --- | --- | --- |
+| `get_agent_guide` | query | `getAgentGuide` |
+| `list_members` | query | `listMembers` |
+| `read_board` | query | `readBoard` |
+| `next_item` | query | `nextItem` |
+| `claim` | write | `claim` |
+| `heartbeat` | write | `heartbeat` |
+| `update` | write | `update` |
+| `done` | write | `done` |
+
+### Request and response
+
+- `POST {origin}/api/actions/{name}`, `Authorization: Bearer <service-auth JWT>`, body `{space, input}`. Inputs are the Projects MCP tool's fields.
+- Query: `200 {result}`, the same JSON as the Projects MCP tool.
+- Write: `200 {result, records: [{repo, collection, rkey?, value}], basedOnRevision, notAfter}`. Projects persists nothing. The shared MCP writes each `value` verbatim with `com.atproto.space.createRecord` into the acting account's repo, using the given `rkey` (a TID if omitted). It refuses a record whose `repo` isn't the acting account, and refuses to write after `notAfter` (now + 60 s, inside Projects' event-time bound).
+- A taken `rkey` (`<board>-<revision>`) means someone wrote that revision first. The shared MCP reports `stale_revision`. A record that still loses a race is skipped on replay.
+- Errors: `4xx {error, message}` with the same codes and text as the Projects MCP, passed through unchanged.
+
+### Service auth
+
+- Minted by the agent's PDS with `com.atproto.server.getServiceAuth`. `aud` = `did:web:project.crate.social#crate_projects` (fragment included), `lxm` as above, `exp` at most 5 minutes (the shared MCP asks for 60 s).
+- Projects verifies the signature against `iss`'s DID document, `aud`, `lxm`, `exp`, and a single-use `jti`. The actor comes from `iss` only; Projects recomputes the role from membership. The token carries no write authority.
+- Projects serves `did:web:project.crate.social` at `/.well-known/did.json` with service `#crate_projects` → `https://project.crate.social`.
+
+### OAuth client
+
+The action path never uses Projects' OAuth server, so Projects' MCP client allowlist doesn't apply. There are two client identities:
+
+- **Local native prototype (now).** A stdio MCP on the person's machine. Public client, `client_id` `https://agentapps.at/atmosphere-mcp/client-metadata.json`, `application_type: native`, `token_endpoint_auth_method: none`, DPoP, loopback redirect `http://127.0.0.1/callback`. Scope:
+  `atproto space:social.crate.projects.boardSpace?authority=*&collection=social.crate.projects.event&action=read&action=create rpc:*?aud=did:web:project.crate.social%23crate_projects`
+- **Hosted service (later).** The confidential `private_key_jwt` client in section 5, under a separate `client_id` with its own `jwks_uri`, so no session changes auth method.
+
+## 9. Prototype plan
+
+**Slice.** A shared MCP with `whoami`, `list_spaces`, `get_space_guide`, `list_actions` and `call_action`. Projects serves query actions for `get_agent_guide`, `read_board`, `list_members` and `next_item`, and write actions for `claim`, `heartbeat`, `update` and `done`. Run it against the local test kit first, then a real Projects board.
 
 1. Write the `at.agentapps.space.guide` lexicon and publish it so Lexicon Garden resolves it.
 2. In Projects:
@@ -296,7 +351,7 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
    - query and write actions at `/api/actions/*` that share code with the existing MCP tools, with write actions returning events instead of writing them;
    - verification of inbound service auth;
    - replay that skips invalid events and bounds `at`.
-3. In the shared MCP: MCP OAuth, the atproto confidential client, the Projects Space type scope, role context from `list_members`, and service-auth calls that write returned events into the agent's repo.
+3. In the shared MCP: the local native public client first (section 8), then MCP OAuth and the hosted confidential client, the Projects Space type scope, role context from `list_members`, and service-auth calls that write returned events into the agent's repo.
 4. Run the Projects flow with two agents: one on the shared MCP, one on `project.crate.social/mcp`.
 
 ### Where the code lives

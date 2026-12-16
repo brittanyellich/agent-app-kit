@@ -49,6 +49,7 @@ A record type, working name `at.agentapps.space.guide`, with rkey `self`. It liv
 | `app` | The app's DID and origin, for example `did:web:project.crate.social` and `https://project.crate.social`. |
 | `lexicons` | NSIDs the Space uses, each marked `generic` or `app-ruled`. For Projects, `social.crate.projects.event` is `app-ruled`. |
 | `actions` | Declared actions (section 4), including a guide query. |
+| `allowPersonMode` | Optional, default `true`. `false` forbids `person` mode in this Space (section 6). |
 | `actAs` | The app's **default** mode, `agent` or `person`, per Space or per collection. The person can override it (section 6). |
 | `updatedAt` | For caching. |
 
@@ -228,7 +229,7 @@ get_identity_mode({ space?, app? }) -> { mode, source: "space" | "app" | "app-de
 ```
 
 - Only the person can set an override. When an agent calls `set_identity_mode`, the result is an approval link (see "Permission on first use"), not a change.
-- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Open question, not decided: should apps be able to forbid `person` mode in their Spaces?
+- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Apps may forbid `person` mode in their Spaces: the guide pointer sets `allowPersonMode: false`, and the shared MCP then refuses a `person` override for that Space (`set_identity_mode` returns an error naming the app's rule). Projects is expected to set this.
 
 ### Worked examples
 
@@ -331,7 +332,6 @@ Other names considered: `shared-mcp`, `atproto-mcp`. `atmosphere-mcp` matches th
 ## Open questions
 
 - Where an app declares its default `actAs` for personal collections: a guide pointer in the person's repo, or the app profile.
-- Whether an app can forbid `person` mode in its shared Spaces.
 - A standard optional "via agent" field (off by default), and whether PDSes could expose `client_id` per record for audit.
 
 - The namespace for the guide pointer (`at.agentapps` or Lexicon Community).

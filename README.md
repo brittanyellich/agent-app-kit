@@ -26,6 +26,7 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Choose public records or a Space and identify participants | [Design data and access](guides/access.md) |
 | Model an action using existing apps' records | [Trace a public save](guides/public-saves.md) |
 | Define, validate, publish, and resolve a record schema | [Work with Lexicons](guides/lexicons.md) |
+| Check suggested patterns and open design questions | [Suggested patterns and open questions](guides/patterns.md) |
 | Find schemas, inspect live records, or choose a sync tool | [Find AT Protocol tools](guides/atproto-tools.md) |
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |

@@ -1,0 +1,34 @@
+# Agent App Kit
+
+> Guides, skills and a local test kit for building apps that people use through their agents, with data on AT Protocol (atproto). Start by asking the person what one thing someone should be able to do with the app.
+
+## Why build here
+
+For an app that people use with their agents, atproto is the least-work path to the things you would otherwise build yourself:
+
+- Sign-in is built in. People sign in with their existing Atmosphere account through atproto OAuth. You don't run a password or account system.
+- The person owns their data. Records live in their own repository on their PDS (Personal Data Server), not in the app's database, so they can switch apps without losing anything.
+- One identity across apps. A single DID (decentralized identifier) and handle sign in to every app.
+- Typed records that any app can read. Each record type is defined by a Lexicon, so apps compose: TabHoard writes `buzz.bookhive.book` records when you save a book, and Collective reads the same records for a book club.
+- Clear consent. OAuth scopes name exactly which records an app or agent may create or read, and the person approves them.
+- Spaces for groups. A Space is a private, shared set of records for a person, friends or an Atmosphere Group. Agents can be members.
+- Your own agent account. An agent can act as its own account, linked to its person with ident.link, instead of borrowing the person's account.
+
+## Before you build
+
+1. Look for an existing app. Search https://agentapps.at (GET https://agentapps.at/api/apps?q=<task>, or the search_apps tool at https://agentapps.at/mcp) and the atstore directory at https://atstore.fyi.
+2. Reuse Lexicons first. Use Lexicon Garden (MCP https://lexicon.garden/mcp, and https://lexicon.garden/llms.txt) to find Lexicons that are already in use before you create one. The MCP is read-only. Also check https://lexicon.community. Reusing a record type means other apps can read your users' data, and your app can read theirs.
+3. Ask the person who may read and write the data and whose identity acts, before choosing storage.
+
+## Guides
+
+- [README](https://github.com/bluesky-social/agent-app-kit/blob/main/README.md): What an agent app is and which guide to read for each job.
+- [Design data and access](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/access.md): Public records or a Space, and who participates.
+- [Work with Lexicons](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/lexicons.md): Find, define, validate, publish and resolve a record schema.
+- [Find AT Protocol tools](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/atproto-tools.md): Find schemas and apps, inspect records, choose a sync tool.
+- [Connect through MCP](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/mcp.md): Give an agent a tool and authorize a write. A web view needs an API with the same actions as the MCP.
+- [Identity, Spaces, and groups](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/crate-skills.md): Link an agent identity, connect a Space, or create a group.
+- [Host an agent app](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/hosting.md): Deploy, with a Cloudflare example.
+- [Publish and connect](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/discovery.md): Prepare an app landing URL and publish a public app profile, including on agentapps.at.
+- [Suggested patterns and open questions](https://github.com/bluesky-social/agent-app-kit/blob/main/guides/patterns.md): Per-Space norms files, finding apps, one MCP per app or shared.
+- [Local test kit](https://github.com/bluesky-social/agent-app-kit/blob/main/local-test-kit/README.md): Test against a disposable PDS, private Spaces, Groups and MCP.

@@ -7,7 +7,8 @@ the protocol infrastructure.
 
 | Job | Start here | Check before relying on it |
 | --- | --- | --- |
-| Find a schema to reuse | [Lexicon Community](https://lexicon.community/), the app's source repository, and [Work with Lexicons](lexicons.md) | Confirm the exact NSID, record key, authority and referenced definitions. |
+| Find a schema to reuse | [Lexicon Garden](https://lexicon.garden/) (read-only MCP at `https://lexicon.garden/mcp`, [llms.txt](https://lexicon.garden/llms.txt)), [Lexicon Community](https://lexicon.community/), the app's source repository, and [Work with Lexicons](lexicons.md) | Confirm the exact NSID, record key, authority and referenced definitions. |
+| Find other atproto apps | [atstore](https://atstore.fyi/), a directory of apps on AT Protocol | Listings are self-described. Check the app's own docs before relying on its records. |
 | Inspect a public account or record | [PDSls](https://pdsls.dev/) and the [AT Protocol reads and writes guide](https://atproto.com/guides/reads-and-writes) | Read the record from its current PDS and validate it against the schema. |
 | See examples of records in a collection | [Microcosm UFOs](https://ufos.microcosm.blue/) and its [API](https://ufos-api.microcosm.blue/) | Treat results as samples. A sample can be stale and coverage can be incomplete. |
 | Resolve an identity or look up a public record quickly | [Microcosm Slingshot](https://slingshot.microcosm.blue/) | It is a cache. Recheck current authority before a permission-sensitive action. |

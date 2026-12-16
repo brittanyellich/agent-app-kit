@@ -2,6 +2,10 @@
 
 A Lexicon gives independently built apps a shared vocabulary. Start with the action's meaning: “want to read” already exists in BookHive. Inspect the record key, required fields, value constraints and referenced definitions. Then check how a consuming app identifies the subject and handles updates. Two valid records can still represent the same save twice. [Compare the article and book models](public-saves.md).
 
+## Find a Lexicon that's already in use
+
+Use [Lexicon Garden](https://lexicon.garden/) to find Lexicons that are already in use before you create one. Agents can connect to its MCP server at `https://lexicon.garden/mcp` (tools include `search_lexicons`, `resolve_lexicon` and `describe_lexicon`) or read [its llms.txt](https://lexicon.garden/llms.txt). The MCP server is read-only and needs no sign-in.
+
 ## Try a small record locally
 
 Suppose an app needs a short observation. Save this illustrative schema as `lexicons/org/example/observation.json` and the record below it as `record.json`. The example namespace belongs to the tutorial. Choose an authority you control before publishing.

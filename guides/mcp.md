@@ -2,6 +2,8 @@
 
 Give the agent a tool named for an action the person understands, such as `save_article(url)`. Its result should identify the saved record and whether it was newly created or already present. Use a separately authorized tool for operations with different consequences, such as deleting a save.
 
+**Offer the same actions through the API and MCP.** An app with an interactive web view needs an API service for the view to call. Give that API and the MCP server the same actions, backed by the same code, so a person and their agent can do the same things and get the same results.
+
 ```mermaid
 sequenceDiagram
   participant C as Agent client

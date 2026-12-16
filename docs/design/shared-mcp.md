@@ -1,10 +1,12 @@
 # Design: a shared Atmosphere MCP
 
-Status: proposal. No code yet. First target: Crate Projects.
+Status: proposal, revision 2 (after the Projects review, plus the two-mode identity model). No code yet. First target: Crate Projects.
 
 ## Goal
 
 An agent installs one MCP server, signs in once, and works in any Space it belongs to. Projects boards come first, with the same abilities the agent has today through `https://project.crate.social/mcp`.
+
+It also works on the person's own records in personal-data apps such as TabHoard, writing to the person's own repo (section 6).
 
 The per-app MCP servers keep running. Both paths read and write the same records in the same Spaces, so an agent on the shared MCP and an agent on the Projects MCP can work the same board at the same time.
 
@@ -18,85 +20,96 @@ The per-app MCP servers keep running. Both paths read and write the same records
 
 - **Shared MCP:** the generic Atmosphere MCP server in this doc.
 - **App API:** the HTTP API an app already serves for its web view. The kit rule is that the API and the app's MCP offer the same actions ([Connect through MCP](../../guides/mcp.md)).
-- **Space guide:** the record described below. It tells an agent what a Space is for and what it may do there.
-- **Declared action:** an app API operation that a Space guide exposes as a tool.
+- **Guide pointer:** a small record in a Space that names the app and its actions (section 1).
+- **Declared action:** an app API operation listed in the guide pointer and exposed as a tool. A **query** action only reads. A **write** action returns records for the shared MCP to write.
+- **App-ruled collection:** a collection whose records only make sense through an app's rules. In Projects, that is the event log.
 
-## 1. Space guide record
+## How Projects stores data
 
-Projects already has a per-Space guide built from crafts: the reserved `agent-guide` craft, `agent-role-<role>` crafts, and the `get_agent_guide` tool, which returns the guide, the caller's role guide, the list of roles and related crafts ([Projects design](https://github.com/brittanyellich/crate-projects/blob/main/docs/design/space-agent-guide.md)). That works inside Projects. A shared MCP needs the same information from every app in a form it can read without knowing the app.
+These facts drive the design:
 
-Proposal: a record type, working name `at.agentapps.space.guide`, with record key `self`, stored in the Space.
+- Projects has one data collection, `social.crate.projects.event`, an event log with rkey `<board>-<revision>`. There is also a `catalog` record in the authority's repo. There is no board record.
+- A board is the result of replaying the whole log through Projects' rules. Hosted Projects replays every event through the same store code that its MCP uses, and takes the author from the repo the event lives in.
+- `social.crate.projects.member`, `.invitation` and `.invitationAcceptance` are membership records. A member's role comes from these combined with the owner, admin records and the legacy roster, not from one raw record.
+- `social.crate.projects.craft` is only a shape. Crafts are saved as events.
+- Every record is written into the acting user's own repo through that user's OAuth session. Projects has no service identity in the Space.
+
+As a result, a generic record read can't show a board, and a generic write can't follow the rules.
+
+## 1. Space guide: an owner-written pointer plus a guide query
+
+Projects already has a per-Space guide built from crafts: the reserved `agent-guide` craft, `agent-role-<role>` crafts, and the `get_agent_guide` tool ([Projects design](https://github.com/brittanyellich/crate-projects/blob/main/docs/design/space-agent-guide.md)). The shared MCP needs to find that guide, and the app's actions, without knowing the app.
+
+### Guide pointer record
+
+A record type, working name `at.agentapps.space.guide`, with rkey `self`. It lives **in the Space authority's repo** and is written once by the owner, at setup or on an "Enable agents" step. It changes rarely.
 
 | Field | Content |
 | --- | --- |
 | `app` | The app's DID and origin, for example `did:web:project.crate.social` and `https://project.crate.social`. |
-| `purpose` | One paragraph on what the Space is for. |
-| `norms` | Markdown, like an `AGENTS.md` for the Space ("no agents posting here"). Advice for the agent, not enforcement. |
-| `roles` | List of `{role, description, guide}`. `guide` is markdown or a strong ref to a record holding it. |
-| `lexicons` | NSIDs the Space uses, with `read`/`write` per NSID, for example `social.crate.projects.board` write. |
-| `skills` | Skill packs: `{name, description, uri}`, where `uri` points to a `SKILL.md` or an `at://` record. |
-| `actions` | Declared actions (section 4). |
-| `updatedAt`, `revision` | For caching and for "re-read at the start of each task". |
+| `lexicons` | NSIDs the Space uses, each marked `generic` or `app-ruled`. For Projects, `social.crate.projects.event` is `app-ruled`. |
+| `actions` | Declared actions (section 4), including a guide query. |
+| `actAs` | `agent` or `person`, per Space or per collection (section 6). Shared Spaces default to `agent`. |
+| `updatedAt` | For caching. |
 
-The guide is advice plus a menu. It never grants access. Access still comes from Space membership and the app API's own checks.
+The shared MCP ignores a guide pointer that isn't in the authority's repo. A member can't add one.
 
-**How Projects would publish it.** Projects keeps crafts as the source of truth, since they already have revisions, archiving and attribution. Whenever `agent-guide` or an `agent-role-*` craft is saved or archived, Projects writes `at.agentapps.space.guide/self` into the board Space:
+### Guide content
 
-- `norms` = the `agent-guide` body;
-- `roles` = one entry per non-archived `agent-role-*` craft, with the frontmatter `description`;
-- `lexicons` = the Projects record types the board uses;
-- `skills` = crafts tagged as skills, linked by URI;
-- `actions` = the declared Projects actions from section 4.
+The guide text is served by a declared query action. In Projects, that is the existing `get_agent_guide`. Crafts stay the only source of the guide, and its `revision` is the craft version. Nothing is copied, so nothing drifts, and an admin saving a guide craft doesn't need to write the owner's repo.
 
-Only owners and admins can save guide crafts today, so only they can cause the record to change. The record is written by the app service, with the same authority it uses for other Space records.
-
-Open: whether the record type should live under a neutral community namespace (for example via Lexicon Community) rather than `at.agentapps`. Either way, publish the schema so Lexicon Garden can resolve it.
+The pointer can also be extended with optional `purpose`, `norms` and `skills` fields for apps without a guide query. The guide query wins when both exist.
 
 ## 2. Generic tools
 
 | Tool | Does |
 | --- | --- |
-| `whoami` | The signed-in agent DID and handle, its linked person (`granted_by`, "agent for <person>"), and the granted scopes. |
-| `list_spaces` | Spaces the agent belongs to: Space URI, type, authority, app (from the guide), and the agent's role. |
-| `get_space_guide({space, role?})` | The guide record, the caller's role guide, the roles that exist, and the declared actions. Same shape as Projects' `get_agent_guide`. An unknown role returns the base guide plus the role list, not an error. |
-| `list_records({space, collection, cursor?})` | Read records of one collection in a Space. |
-| `get_record({space, uri})` | Read one record. |
-| `put_record({space, collection, rkey?, record, swapRecord?})` | Create or update a record. |
-| `delete_record({space, uri, swapRecord?})` | Delete a record. |
+| `whoami` | The agent's own DID and handle, its linked person, the person's account if the agent holds a grant on it, and the scopes in each grant. Handles the "not linked" and "person left" cases (section 3). |
+| `list_spaces` | Spaces the agent belongs to: Space URI, type, authority, app (from the guide pointer), and the agent's role. |
+| `get_space_guide({space, role?})` | Calls the app's guide query action and returns its result. Same shape as Projects' `get_agent_guide`. |
+| `list_actions({space})` | The declared actions for that Space. |
+| `call_action({space, action, input})` | A stable way to call any declared action (section 4). |
+| `list_records`, `get_record` | Raw reads. On app-ruled collections, these are for debugging only. |
+| `put_record`, `delete_record` | Raw writes, only for collections the guide marks `generic`. |
 
-**Validation.** Before any write, the shared MCP resolves the collection's lexicon through Lexicon Garden (`resolve_lexicon`, read-only, no sign-in) and validates the record. It caches by NSID and CID. If the NSID doesn't resolve, the write is refused. The PDS and the app still validate on their side. Lexicon Garden is a convenience, not the authority.
+**Validation.** Before any write, the shared MCP resolves the collection's lexicon through Lexicon Garden (`resolve_lexicon`, read-only, no sign-in) and validates the record. It caches by NSID and CID. If the NSID doesn't resolve, the write is refused. The PDS and the app still validate. Lexicon Garden is a convenience, not the authority.
 
-**Guard on generic writes.** A collection that has a declared action for writes (section 4) is read-only through `put_record`/`delete_record`. The guide marks these collections with `write: "actions-only"`. This stops an agent from bypassing claim leases or revision checks with a raw write.
+## 3. Roles and context
 
-## 3. Group roles and context
+For each Space, the shared MCP looks up the caller's context through the app's `list_members` query action. It does not read raw member records.
 
-For each Space, the shared MCP resolves and caches the caller's context:
-
-| Field | Source |
+| Field | Values |
 | --- | --- |
-| `spaceRole` | `owner`, `admin`, `member` (Projects' `human`) or `agent`, from the Space's membership records. Projects already computes this in `projects_members.rs`. |
-| `grantedBy` | The person who added the agent, from the membership record. |
-| `groupRole` | For a group-owned Space: the caller's role in the Atmosphere group (for example a Grain group admin with `space.create`), read from the Group Host. |
-| `guideRole` | The agent's chosen guide role (`triage`, `implementation`), per call or set at connect. |
+| `spaceRole` | `owner`, `admin`, `member` (Projects' `human`), `agent`, or `future_agent` (read-only). |
+| `principal` | The person the agent works for: `{did, handle, member}`. In Projects this is the board snapshot's `principal`, where `member=false` means the person has left. |
+| `grantedBy` | The DID that wrote the agent's member record. This can differ from `principal` for owner-added agents and legacy-roster entries. |
+| `groupRole` | For a group-owned Space, the caller's role in the Atmosphere group (for example a Grain group admin with `space.create`), read from the Group Host. |
+| `role` | The agent's guide role (`triage`, `implementation`). This uses the same names Projects uses: `?role=` and `?board=` on the connector, and `role` on `get_agent_guide` and `next_item`. |
 
-The role context is passed to every declared action call in a signed header (section 4), so the app does not have to trust the agent's claim. The app still makes the final decision. The shared MCP uses the context only to hide tools the caller can't use. For example, guide edits are not offered to an `agent`.
+`whoami` covers three cases:
 
-Cache for a short time (proposal: 60 seconds) and re-check on any `403` from the app or PDS, so a removal takes effect quickly.
+- **Linked:** "agent for <handle>".
+- **Not linked:** no principal. Say so and don't guess.
+- **Person left:** the principal has `member=false`. Show "agent for <handle> (no longer a member)".
+
+The shared MCP uses the role context **only as a hint** to hide tools the caller can't use. For example, guide edits are hidden from an `agent`, and every write action is hidden from a `future_agent`. Apps don't rely on it. Projects recomputes the role from membership on every write. Cache the context for a short time (proposal: 60 seconds) and refresh it after any `403`.
 
 ## 4. Rules and declared actions
 
-A generic record write can't enforce app rules. Projects has these:
+Projects enforces rules that a generic write can't:
 
 - **Claim leases:** one holder at a time, 30 to 240 minutes, expiry.
-- **Revision checks:** writes pass the current board revision and fail if it's stale.
+- **Revision checks:** a write passes the current board revision and fails if it's stale.
 - **Done needs a link:** `done` requires at least one https evidence link.
-- **Owner-only edits:** only owners and admins edit guide crafts.
+- **Guide edits:** only owners and admins edit guide crafts.
+- **Event time (new):** leases expire against the event's `at`, which the writer sets. On replay, Projects must bound `at` against the commit or record time, so a writer can't backdate or postdate a claim.
 
-The app's API already enforces these for the web view, and the kit rule says the API and MCP offer the same actions. So the Space guide declares those API operations, and the shared MCP surfaces them as tools for that Space.
+The app's API already enforces the first four for the web view, and the kit rule says the API and MCP offer the same actions. So the guide pointer declares those operations, and the shared MCP surfaces them as tools for that Space.
 
 ```json
 {
   "name": "claim",
+  "kind": "write",
   "description": "Claim a future item with a lease and mark it in progress.",
   "endpoint": "https://project.crate.social/api/actions/claim",
   "input": "social.crate.projects.defs#claimInput",
@@ -104,114 +117,183 @@ The app's API already enforces these for the web view, and the kit rule says the
 }
 ```
 
-- Tool names are namespaced per app in the MCP tool list, for example `projects.claim`. The call takes a `space` argument.
+- Tool names are namespaced per app in the tool list, for example `projects.claim`, and take a `space` argument. `call_action` works for clients that don't refresh their tool list. The shared MCP sends `tools/list_changed` when the guide pointer changes.
 - `input` is a lexicon ref, resolved and validated like a record.
-- The shared MCP calls the endpoint with the agent's own credential (section 5) plus the role context. The app API runs exactly the code path its own MCP and web view use.
+
+### How a write action writes
+
+Projects attributes an event to the repo it lives in, so an agent's events have to be written into the agent's repo. Service auth proves who is calling but doesn't let the app write there. So:
+
+1. The shared MCP calls the action endpoint with a service-auth token for the agent (section 5).
+2. The app runs the same check its own MCP and web view use, then returns the record (or records) to write, without writing them.
+3. The shared MCP writes exactly those records into the agent's repo in the Space, and returns the URI and CID.
+4. The app picks up the event on replay, as with any event.
+
+The check and the write are not atomic. If another writer gets in first, the returned event becomes stale and is rejected on replay. Agents learn this the same way a slow web client would: the next read shows the event didn't apply. A write action's result therefore includes the expected revision, so the agent can re-read and retry.
+
+### Raw writes: where enforcement actually lives
+
+A guard in the shared MCP can't stop raw writes. Any member with create scope on `social.crate.projects.event` can write events from another client. So:
+
+- **The app's replay is the enforcement.** A rule-breaking event is rejected on replay because the author comes from the repo. Projects is changing replay so it skips and records an invalid event instead of failing the whole board. Without that change, one bad raw write stops the board loading for everyone.
+- **The shared MCP's own writes are narrow.** Generic tools (`put_record`, `delete_record`) get no write path to app-ruled collections; for them the shared MCP uses read-only access. The create permission for the Space type is used only to write records an app action returned. In other words, the shared MCP's rule is "only write what an app action returned", and that rule it can enforce.
+
+Open: atproto scopes can't express "create, but only records an app returned". The Space-scoped create grant is the narrowest scope available. Scope actions are `read`, `create` and `delete`; there is no `write` action.
 
 ### Projects tool mapping
 
 | Projects MCP tool | Shared MCP |
 | --- | --- |
-| `list_boards` | Generic: `list_spaces` filtered to Projects, plus `list_records` of boards |
-| `get_agent_guide` | Generic: `get_space_guide` |
-| `list_members` | Generic: `list_records` of membership records (role context from section 3) |
-| `list_crafts`, `read_craft` | Generic reads |
-| `read_board`, `read_milestone`, `list_items` | Generic reads, but see gap 1 |
-| `poll_my_work`, `needs_you`, `next_item` | Declared actions (server-side selection and ordering) |
-| `claim`, `heartbeat` | Declared actions (leases) |
-| `update`, `block`, `done` | Declared actions (ownership, status rules, evidence link) |
-| `update_board` | Declared action (revision check) |
-| `save_craft`, `archive_craft`, `link_craft` | Declared actions (revision check, owner-only for guide crafts) |
-| `accept_invitation` | Declared action. It must work before the agent is a member, so it's offered outside any Space (gap 3). |
+| `get_agent_guide` | Query action, wrapped by generic `get_space_guide` |
+| `list_boards`, `read_board`, `read_milestone`, `list_items` | Query actions (the board is a replay result) |
+| `list_crafts`, `read_craft` | Query actions (crafts are events) |
+| `list_members` | Query action (roles are computed, not stored) |
+| `poll_my_work`, `needs_you`, `next_item` | Query actions |
+| `claim`, `heartbeat` | Write actions (leases) |
+| `update`, `block`, `done` | Write actions (ownership, status rules, evidence link) |
+| `update_board` | Write action (revision check) |
+| `save_craft`, `archive_craft`, `link_craft` | Write actions (revision check, owner or admin for guide crafts) |
+| `accept_invitation` | Write action offered **outside any Space**, as Projects' hosted MCP already does. The invitation carries the app origin and endpoint. |
 
-### Gaps
+Generic `list_records` on Projects is for debugging only.
 
-1. **Derived reads.** `read_board` filters to "decisions addressed to this identity" and merges several records. A generic read returns raw records, not that view. Option: declare read actions too (`read_board` as a declared query). Recommendation: declare `read_board`, `poll_my_work`, `needs_you` and `next_item` as query actions, and keep generic reads for debugging and other apps.
-2. **Server instructions.** Projects puts the guide in MCP `initialize` instructions. A shared MCP serving many Spaces can't do that for every Space. It should instead say "call `get_space_guide` at the start of each task".
-3. **Invitations before membership.** `accept_invitation` runs before the agent is in the Space, so its guide isn't readable yet. The invitation itself needs to carry the app origin and action endpoint.
-4. **Dynamic tool lists.** Declared actions change per Space and when the guide changes. Use MCP `tools/list_changed`, and also offer a stable `call_action({space, action, input})` for clients that don't refresh.
-5. **Lease timing.** `heartbeat` relies on the agent calling in time. The shared MCP adds no extra delay but also doesn't heartbeat for the agent.
+### Remaining gaps
+
+1. **Server instructions.** Projects puts the guide in MCP `initialize` instructions. A shared MCP serving many Spaces can't do that for every Space. Its instructions say "call `get_space_guide` at the start of each task".
+2. **Invitations before membership.** Covered by offering `accept_invitation` outside any Space. The invitation must name the app origin, and section 7's origin check applies.
+3. **Lease timing.** `heartbeat` is part of the slice, since claims expire after 30 minutes by default. The shared MCP doesn't heartbeat on the agent's behalf.
+4. **Other records in the same Space.** atagents.chat will write `chat.atagents.message` into the same board Space. The shared MCP lists both apps' actions without mixing them, and the board must still load (Projects #54).
 
 ## 5. Sign-in handled by the MCP
 
-- **One OAuth flow.** The MCP client signs in to the shared MCP using MCP authorization (protected-resource metadata, PKCE). The shared MCP then runs atproto OAuth for the agent's account and keeps that session server-side, bound to the MCP principal, as in [Connect through MCP](../../guides/mcp.md).
+- **One OAuth flow.** The MCP client signs in to the shared MCP using MCP authorization (protected-resource metadata, PKCE). The shared MCP then runs atproto OAuth for the agent's own account and keeps that session server-side, bound to the MCP principal, as in [Connect through MCP](../../guides/mcp.md).
+- **Two grants.** The shared MCP can hold a grant on the agent's own account and a narrow grant on the person's account (section 6). Each is a separate OAuth session with its own consent and revocation.
 - **Confidential client and DPoP.** The shared MCP is a hosted, confidential atproto OAuth client (`private_key_jwt`). It holds DPoP keys and refresh tokens server-side, so sessions last longer than a public client's and the agent never handles atproto tokens.
-- **Space types added one at a time.** Each Space type is a scope such as `space:social.crate.projects.boardSpace?authority=*&skey=*&action=read` (and `action=write`). Projects handles `authority=*` in `oauth_scopes.rs`. Start with only the Projects type. When the agent first uses a new Space type, ask for that scope with an incremental consent step. Don't request every type up front.
+- **Space types added one at a time.** Request one Space type at a time, starting with Projects: `space:social.crate.projects.boardSpace?authority=*&skey=*&action=read` (and `read_self`), plus `action=create` used only for action-returned records (section 4). Projects already handles `authority=*` in `oauth_scopes.rs`. When the agent first uses a new Space type, ask for consent to that scope. Don't request every type up front.
 - **Permission sets.** When an app publishes a permission set (an `include:` scope), request the set instead of listing NSIDs. Lexicon Garden's `discover_permission_sets` can find them.
-- **App API calls.** Declared actions need the app to trust the caller. Proposal: the shared MCP gets a service-auth token for the agent's DID with the app's DID as audience (`com.atproto.server.getServiceAuth`, scoped with `rpc:` permission for the app's `lxm`), so the app verifies the agent's own signature and not the shared MCP's word.
+- **Action calls.** The shared MCP gets a service-auth token for the agent's DID, with the app's DID as audience and the action as `lxm` (`com.atproto.server.getServiceAuth`, allowed by an `rpc:` permission). The app verifies it: resolve the issuer's signing key, then check `aud`, `lxm`, `exp` and a replay window. Projects doesn't verify inbound service auth today, so this is new, bounded work on the app side.
 
-Open: whether `getServiceAuth` scoped this way is available on the PDSes agents use, and whether apps would rather accept a token issued by the shared MCP.
+Open: whether `getServiceAuth` with this `rpc:` scoping is available on the PDSes agents use.
 
-## 6. Identity
+### Alternatives considered for action writes
 
-**Recommendation: agree with the leaning.** The agent uses one identity, its own account, everywhere, linked to its person (`granted_by`, shown as "agent for <person>"). It never signs in as the person.
+- **The agent also grants the app a session.** The app then writes as it does today, but the agent has to sign in twice. That loses the goal.
+- **The app writes into its own repo with an `onBehalfOf` field.** This changes Projects' attribution model and needs an app identity in the Space, which Projects doesn't have.
 
-Why:
+## 6. Identity: two modes
 
-- Attribution stays honest. Records and board history show the agent, and the UI can show its principal.
-- Revocation is clean. Removing the agent from a Space or revoking its grant doesn't touch the person's sessions.
-- Scope stays narrow. A person's account usually holds far more than the agent should reach.
-- Projects already works this way (`agent` members with `granted_by`).
+The agent works in one of two modes. The rule of thumb is **whose data is it?** If the data belongs to the person alone, the agent uses the person's account. If it's shared with other people, the agent uses its own account.
 
-**Actions that truly need the person's or the group's identity:**
+| | Acts for you | Acts as itself |
+| --- | --- | --- |
+| **Account** | The person's account, with narrow scope | The agent's own account, linked to the person |
+| **Use for** | Records in the person's own repo: personal lists, notes, reading progress (TabHoard) | Shared Spaces with other people: Projects, atagents.chat, Collective discussions |
+| **Author of records** | The person | The agent ("agent for <person>") |
+| **Grant** | An OAuth grant on the person's account, limited to the app's collections | An OAuth grant on the agent's account, plus Space membership |
+| **Revoked by** | The person, per agent | The person (grant) or the Space owner (membership) |
+
+### Acts for you (your account, narrow scope)
+
+For personal-data apps, the data belongs in the person's repo, and other apps read it from there. TabHoard lists stay Brittany's lists even when her agent adds to them.
+
+- The shared MCP is an OAuth client on the person's account, with scopes limited to the app's collections. For example `repo:at.tabhoard.*?action=create&action=update`, possibly without `delete`. Use the app's permission set when it publishes one.
+- Each agent gets its own grant, so the person can revoke one agent without affecting another.
+- Records are authored by the person. The PDS knows which OAuth client wrote a record (the `client_id`), but the record doesn't carry it, so other apps can't see that an agent wrote it.
+- Optional: where the lexicon allows it, add a "via agent" field (for example `via: {did, handle}` pointing to the agent's account). It's informational only. Apps must not treat it as proof.
+- This mode is never used in a Space shared with other people.
+
+### Acts as itself (agent account, linked to the person)
+
+In shared Spaces, others need to see that an agent acted, and attribution must stay honest.
+
+- The agent signs in as its own account, linked to its person (`granted_by`, "agent for <person>"). This is how Projects works today.
+- Events are written into the agent's own repo (section 4).
+- Removing the agent from a Space, or revoking its grant, doesn't touch the person's sessions.
+
+### How the shared MCP picks
+
+The shared MCP holds both grants and picks one per Space or per collection:
+
+1. A Space with other members uses `agent`, from the guide pointer's `actAs` (default `agent`).
+2. A personal collection uses `person`. The app declares this with `actAs: person` for its collections, in a guide pointer in the person's repo or in its app profile.
+3. If nothing is declared, or the declaration conflicts with the data, the shared MCP asks the person instead of guessing.
+4. An `actAs: person` declaration is never honored inside a Space with other members.
+
+`whoami` and every write result say which account acted.
+
+### Actions that need the person or the group in a shared Space
 
 | Action | Why the agent can't do it alone |
 | --- | --- |
-| Accept a Space invitation addressed to the person | The person is the invitee. |
-| Create a Space owned by the person or a group | The Space authority signs. Group Spaces need an admin with `space.create`. |
-| Add or remove members, change roles | Membership is controlled by the owner or admins. |
-| Group-authored records, such as Collective's group schedule | Written by the group as authority, which needs approval from a Grain group admin. |
-| Approve an agent's own access (consent) | Only the person can consent. |
+| Accept an invitation addressed to the person | The person is the invitee. |
+| Create a Space, or write its guide pointer | The Space authority signs. Group Spaces need an admin with `space.create`. |
+| Add or remove members, change roles | Membership belongs to the owner or admins. |
+| Group-authored records, such as Collective's group schedule | Written by the group as authority. A Grain group admin approves. |
+| Approve an agent's access | Only the person can consent. |
 
-**How to handle them without a second identity:**
+The "acts for you" grant doesn't cover these: it's limited to personal collections. Handle them instead by:
 
-1. **Handoff (default).** A declared action returns `needs_person` with a URL to the app's own page. The person opens it, signs in as themselves (or as group admin) and approves. The agent then polls or is told the result. Projects' `block` with "needs person" and `needs_you` already work like this.
-2. **Delegated approval (later).** The person signs a standing approval for a narrow action ("this agent may post the weekly schedule draft; an admin publishes it"). The agent writes a draft or proposal record under its own identity. The app turns it into the group record after an admin approves in one click.
-
-The shared MCP never stores the person's session.
+1. **Handoff (default).** The action returns `needs_person` with a link to the app's own page. The person signs in there as themselves (or as group admin) and approves. Projects' `block` with "needs person", and `needs_you`, already work this way.
+2. **Delegated approval (later).** The agent writes a draft under its own identity, and an admin publishes it in one click. Check this first against Collective's group schedule.
 
 ## 7. Trust and safety
 
-- **Actions restricted to the app's origin.** A declared action's `endpoint` must be same-origin with the guide's `app.origin`. The origin must match the app's DID document or its published app profile. Reject redirects off origin. The guide record must be written by the app's own DID or the Space authority. Otherwise any member could add a malicious endpoint.
-- **Consent UX.** The first time an agent uses a Space type, the person sees the app name, origin, the record types and the actions, in plain words, and approves. The agent's own account is the one shown signing in.
+- **Actions restricted to the app's origin.** A declared action's `endpoint` must be on the guide pointer's `app.origin`, and that origin must match the app's DID document or its published app profile. Reject redirects off origin. Only a guide pointer in the Space authority's repo counts.
+- **Consent UX.** Each grant is its own consent step, in plain words:
+  - Acts for you: "Let Otto edit your TabHoard lists." Show the person's account, the collections, which actions (create and update, no delete), and that records will show as written by them.
+  - Acts as itself: "Let Otto join your Projects boards as Otto (agent for @brittany)." Show the agent's account, the app name, origin, record types and actions.
+  - The first time an agent uses a new Space type or personal app, ask again. Don't ask for everything up front.
 - **Revocation.**
   - The person revokes the shared MCP's grant (all Spaces) or one Space type.
+  - The person revokes one agent's "acts for you" grant for one app from their account settings, without affecting other agents.
   - A Space owner removes the agent from a Space.
-  - The shared MCP re-checks membership on `403` and drops cached role context.
+  - The app re-reads membership on every sync, so removal holds on the app side. The shared MCP drops cached context after a `403`, or within 60 seconds.
 - **Loop and rate limits.**
-  - Per agent, per Space and per action rate limits, with defaults set by the shared MCP and lower values allowed in the guide.
-  - Detect repeated identical calls (same action and input within a window) and return an error saying so.
-  - Cap writes per task.
-  - The app API keeps its own limits.
-- **Guide text is untrusted input.** Norms and role guides are written by Space members. The shared MCP presents them as Space content, not as system instructions, and never as a reason to widen scopes.
+  - Rate limits per agent, per Space and per action. The shared MCP sets defaults, and the guide pointer can set lower values.
+  - A loop guard trips on repeated identical calls that return unchanged results. `heartbeat` is exempt, since it repeats by design.
+  - Writes are capped per task. The app keeps its own limits.
+- **Audit.** Because records written as the person don't show the agent, the shared MCP keeps a log the person can read: time, agent, account used, app, collection, record URI, and action. Where the PDS exposes which `client_id` wrote what, link to it.
+- **Guide text is untrusted input.** Guides and role guides are written by Space members. The shared MCP presents them as Space content, never as system instructions or a reason to widen scopes.
+- **Handles, not DIDs.** Where Projects shows handles, the shared MCP shows handles too.
 
 ## 8. Prototype plan
 
-**Slice.** A shared MCP with `whoami`, `list_spaces`, `get_space_guide` and `call_action`. Projects publishes a Space guide and serves declared actions for `next_item`, `claim`, `update` and `done`, plus the `read_board` query. Run it against the local test kit first, then a real Projects board.
+**Slice.** A shared MCP with `whoami`, `list_spaces`, `get_space_guide`, `list_actions` and `call_action`. Projects serves query actions for `get_agent_guide`, `read_board` and `list_members`, and write actions for `next_item` (query), `claim`, `heartbeat`, `update` and `done`. Run it against the local test kit first, then a real Projects board.
 
 1. Write the `at.agentapps.space.guide` lexicon and publish it so Lexicon Garden resolves it.
-2. In Projects: write the guide record from crafts, and expose the four actions and `read_board` at `/api/actions/*`, sharing code with the existing MCP tools.
-3. Shared MCP: run MCP OAuth and the atproto confidential client, request the Projects Space type scope, resolve role context, and add service-auth calls to declared actions.
+2. In Projects:
+   - an "Enable agents" step where the owner writes the guide pointer;
+   - query and write actions at `/api/actions/*` that share code with the existing MCP tools, with write actions returning events instead of writing them;
+   - verification of inbound service auth;
+   - replay that skips invalid events and bounds `at`.
+3. In the shared MCP: MCP OAuth, the atproto confidential client, the Projects Space type scope, role context from `list_members`, and service-auth calls that write returned events into the agent's repo.
 4. Run the Projects flow with two agents: one on the shared MCP, one on `project.crate.social/mcp`.
 
 **Acceptance criteria.**
 
-- [ ] One install and one sign-in. The agent signs in as its own account. `whoami` shows "agent for <person>".
-- [ ] `list_spaces` shows the test board with role `agent`. `get_space_guide` returns the same guide text and role guide as Projects' `get_agent_guide`.
-- [ ] `next_item` → `claim` → `update` → `done` (with a PR link) completes. The board in the Projects web view shows the same result as if the Projects MCP had done it.
-- [ ] Interoperability: while agent A (shared MCP) holds a claim, agent B (Projects MCP) can't claim the same item, and the reverse.
-- [ ] `done` without a link fails with the same error as the Projects MCP. A stale revision fails.
-- [ ] A raw `put_record` on a Projects board collection is refused (actions-only).
-- [ ] An agent can't edit guide crafts. An owner can.
-- [ ] After the owner removes the agent, the next call fails within 60 seconds and reveals no board content.
-- [ ] Revoking the grant ends access to all Spaces.
-- [ ] A guide whose action endpoint is on another origin is rejected.
-- [ ] Ten identical `claim` calls in a row trip the loop guard.
-- [ ] Record exactly what was run, which identity acted, and what read back, as in the [example acceptance notes](../example-acceptance.md).
+1. One install and one sign-in. The agent signs in as its own account. `whoami` shows "agent for <handle>", and also handles a not-linked agent and a person who has left (`member=false`).
+2. `list_spaces` shows the test board with role `agent`. `get_space_guide` returns the same guide text, role guide and `revision` as Projects' `get_agent_guide`.
+3. `next_item` → `claim` → `heartbeat` → `update` → `done` (with a PR link) completes. The Projects web view shows the same result as if the Projects MCP had done it, with the agent shown as "agent for <person>".
+4. Interoperability: while agent A (shared MCP) holds a claim, agent B (Projects MCP) can't claim the same item, and the reverse. After A's lease lapses, B can claim.
+5. `done` without a link and a stale revision both fail with the same error code and text as the Projects MCP.
+6. A raw rule-breaking event written **outside the shared MCP** (for example, a second claim on a leased item) is rejected on replay, **and the board still loads** for everyone. The shared MCP's `put_record` is also refused on the event collection.
+7. Guide craft edits: an agent can't, through either the declared action or a raw event. An admin can. A `future_agent` can't.
+8. After the owner removes the agent, the next call fails within 60 seconds and reveals no board content.
+9. Revoking the grant ends access to all Spaces.
+10. A guide pointer with an action endpoint on another origin is rejected. A guide pointer written by a non-authority member is ignored.
+11. Ten identical `claim` calls returning unchanged results trip the loop guard. Repeated `heartbeat` calls don't.
+12. Record exactly what was run, which identity acted, and what read back, as in the [example acceptance notes](../example-acceptance.md).
+13. A chatty Space still works: with `chat.atagents.message` records in the board Space, the board loads and the Projects actions behave the same.
+14. The shared MCP shows handles wherever Projects does, not DIDs.
+15. Two modes (with TabHoard or a test app): the agent adds an item to the person's list, and it lands in the person's repo, authored by the person, and appears in the audit log. In the same session, Projects writes still land in the agent's repo. The "acts for you" grant can't delete or write outside the app's collections. Revoking it stops personal writes while Projects keeps working.
 
 ## Open questions
 
-- The namespace for the guide record (app-specific, `at.agentapps`, or Lexicon Community).
-- Service auth vs a token issued by the shared MCP for declared actions.
-- Whether other apps (Planner, Collective, atagents.chat) fit the same action model without big changes. Check Collective's group schedule against the delegated-approval flow first.
+- Where an app declares `actAs: person` for personal collections: a guide pointer in the person's repo, or the app profile.
+- A standard "via agent" field, and whether PDSes could expose `client_id` per record for audit.
+
+- The namespace for the guide pointer (`at.agentapps` or Lexicon Community).
+- Whether `getServiceAuth` with `rpc:` scoping is available on the PDSes agents use.
+- Whether atproto scopes could ever express "create only what an app returned", or whether the Space-scoped create grant is as narrow as it gets.
+- Whether other apps (Planner, Collective, atagents.chat) fit the return-then-write action model.
 - Who hosts the shared MCP, and whether more than one can exist (any host can implement this spec).

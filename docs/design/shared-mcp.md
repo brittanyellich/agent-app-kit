@@ -49,7 +49,7 @@ A record type, working name `at.agentapps.space.guide`, with rkey `self`. It liv
 | `app` | The app's DID and origin, for example `did:web:project.crate.social` and `https://project.crate.social`. |
 | `lexicons` | NSIDs the Space uses, each marked `generic` or `app-ruled`. For Projects, `social.crate.projects.event` is `app-ruled`. |
 | `actions` | Declared actions (section 4), including a guide query. |
-| `actAs` | `agent` or `person`, per Space or per collection (section 6). Shared Spaces default to `agent`. |
+| `actAs` | The app's **default** mode, `agent` or `person`, per Space or per collection. The person can override it (section 6). |
 | `updatedAt` | For caching. |
 
 The shared MCP ignores a guide pointer that isn't in the authority's repo. A member can't add one.
@@ -199,7 +199,8 @@ For personal-data apps, the data belongs in the person's repo, and other apps re
 - The shared MCP is an OAuth client on the person's account, with scopes limited to the app's collections. For example `repo:at.tabhoard.*?action=create&action=update`, possibly without `delete`. Use the app's permission set when it publishes one.
 - Each agent gets its own grant, so the person can revoke one agent without affecting another.
 - Records are authored by the person. The PDS knows which OAuth client wrote a record (the `client_id`), but the record doesn't carry it, so other apps can't see that an agent wrote it.
-- Optional: where the lexicon allows it, add a "via agent" field (for example `via: {did, handle}` pointing to the agent's account). It's informational only. Apps must not treat it as proof.
+- By default, records written in this mode are simply the person's. There's no attribution field.
+- Optional: an app whose lexicon allows it can add a "via agent" field (for example `via: {did, handle}`), turned off unless the person or app opts in. It's informational only. Apps must not treat it as proof.
 - This mode is never used in a Space shared with other people.
 
 ### Acts as itself (agent account, linked to the person)
@@ -212,12 +213,30 @@ In shared Spaces, others need to see that an agent acted, and attribution must s
 
 ### How the shared MCP picks
 
-The shared MCP holds both grants and picks one per Space or per collection:
+`actAs` is a preference the person can change. The app sets the default and the person has the final say. The shared MCP holds both grants and picks the mode **at call time**:
 
-1. A Space with other members uses `agent`, from the guide pointer's `actAs` (default `agent`).
-2. A personal collection uses `person`. The app declares this with `actAs: person` for its collections, in a guide pointer in the person's repo or in its app profile.
-3. If nothing is declared, or the declaration conflicts with the data, the shared MCP asks the person instead of guessing.
-4. An `actAs: person` declaration is never honored inside a Space with other members.
+1. The person's override for this Space, if set.
+2. The person's override for this app, if set.
+3. The app's default from its guide pointer or app profile (`actAs`).
+4. If nothing applies: `agent` for a Space with other members, and `person` for collections in the person's own repo.
+
+The person sets overrides in the shared MCP's settings page or through a tool:
+
+```
+set_identity_mode({ target: {space} | {app}, mode: "person" | "agent" | "default" })
+get_identity_mode({ space?, app? }) -> { mode, source: "space" | "app" | "app-default" | "fallback" }
+```
+
+- Only the person can set an override. When an agent calls `set_identity_mode`, the result is an approval link (see "Permission on first use"), not a change.
+- Switching a shared Space to `person` means other members will see the person, not an agent. The approval screen says so in plain words. Open question: should apps be able to forbid `person` mode in their Spaces?
+
+### Permission on first use
+
+There's no up-front consent for everything. When a call needs a grant or scope the shared MCP doesn't hold yet, for example `repo:at.tabhoard.*` on the person's account, or a new Space type on the agent's account:
+
+1. The call returns `needs_approval` with a sign-in or approval link and a short reason, for example "Let Otto edit your TabHoard lists".
+2. The person opens the link, signs in to the right account, and approves the narrow scope.
+3. The shared MCP finishes the original call once the grant arrives, or the agent retries with the returned `pending_id`. The call isn't silently dropped or run with a broader grant.
 
 `whoami` and every write result say which account acted.
 
@@ -242,7 +261,7 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
 - **Consent UX.** Each grant is its own consent step, in plain words:
   - Acts for you: "Let Otto edit your TabHoard lists." Show the person's account, the collections, which actions (create and update, no delete), and that records will show as written by them.
   - Acts as itself: "Let Otto join your Projects boards as Otto (agent for @brittany)." Show the agent's account, the app name, origin, record types and actions.
-  - The first time an agent uses a new Space type or personal app, ask again. Don't ask for everything up front.
+  - Ask on first use (section 6), never up front for everything.
 - **Revocation.**
   - The person revokes the shared MCP's grant (all Spaces) or one Space type.
   - The person revokes one agent's "acts for you" grant for one app from their account settings, without affecting other agents.
@@ -285,12 +304,13 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
 12. Record exactly what was run, which identity acted, and what read back, as in the [example acceptance notes](../example-acceptance.md).
 13. A chatty Space still works: with `chat.atagents.message` records in the board Space, the board loads and the Projects actions behave the same.
 14. The shared MCP shows handles wherever Projects does, not DIDs.
-15. Two modes (with TabHoard or a test app): the agent adds an item to the person's list, and it lands in the person's repo, authored by the person, and appears in the audit log. In the same session, Projects writes still land in the agent's repo. The "acts for you" grant can't delete or write outside the app's collections. Revoking it stops personal writes while Projects keeps working.
+15. Two modes (with TabHoard or a test app): the agent adds an item to the person's list, and it lands in the person's repo, authored by the person, and appears in the audit log. In the same session, Projects writes still land in the agent's repo. The "acts for you" grant can't delete or write outside the app's collections. Revoking it stops personal writes while Projects keeps working. The first personal write returns an approval link, and the write completes after approval. `set_identity_mode` overrides the app default on the next call, and an agent calling it gets an approval link instead of a change.
 
 ## Open questions
 
-- Where an app declares `actAs: person` for personal collections: a guide pointer in the person's repo, or the app profile.
-- A standard "via agent" field, and whether PDSes could expose `client_id` per record for audit.
+- Where an app declares its default `actAs` for personal collections: a guide pointer in the person's repo, or the app profile.
+- Whether an app can forbid `person` mode in its shared Spaces.
+- A standard optional "via agent" field (off by default), and whether PDSes could expose `client_id` per record for audit.
 
 - The namespace for the guide pointer (`at.agentapps` or Lexicon Community).
 - Whether `getServiceAuth` with `rpc:` scoping is available on the PDSes agents use.

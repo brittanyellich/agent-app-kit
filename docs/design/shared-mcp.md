@@ -323,9 +323,10 @@ Projects slice:
 
 - `POST {origin}/api/actions/{name}`, `Authorization: Bearer <service-auth JWT>`, `Atproto-Space-Delegation: <delegation JWT>` (see below), body `{space, input}`. Inputs are the Projects MCP tool's fields.
 - Query: `200 {result}`, the same JSON as the Projects MCP tool.
-- Write: `200 {result, records: [{repo, collection, rkey, value}], basedOnRevision, notAfter}`. Projects persists nothing. The shared MCP writes each `value` verbatim with `com.atproto.space.createRecord` into the acting account's repo, using exactly the given `rkey` (`<board>-<revision>`). `rkey` is required for app-ruled records: the shared MCP never lets the PDS generate a TID, and if any record lacks an `rkey` it writes nothing (`missing_rkey`). It refuses a record whose `repo` isn't the acting account, and refuses to write after `notAfter` (now + 60 s, inside Projects' event-time bound).
+- Write: `200 {result, records: [{repo, collection, rkey, value}], basedOnRevision, notAfter}`. Projects persists nothing. The shared MCP writes each `value` verbatim with `com.atproto.space.createRecord` into the acting account's repo, using exactly the given `rkey` (`<board>-<revision>`). `rkey` is required for app-ruled records: the shared MCP never lets the PDS generate a TID, and if any record lacks an `rkey` it writes nothing (`missing_rkey`). It refuses a record whose `repo` isn't the acting account, and refuses to write after `notAfter` (now + 60 s).
 - A taken `rkey` (`<board>-<revision>`) means someone wrote that revision first. The shared MCP reports `stale_revision`. A record that still loses a race is skipped on replay.
 - Errors: `4xx {error, message}` with the same codes and text as the Projects MCP, passed through unchanged.
+- Pointer gate (crate-projects#60 at `50b3fd0`): on every call, Projects checks that the Space's "Enable agents" guide pointer exists. Missing pointer: `403 {"error": "agents_disabled"}`. If the pointer check itself fails: `503 {"error": "agents_check_unavailable"}`.
 
 ### Service auth
 

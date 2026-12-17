@@ -323,15 +323,20 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
         .end(render(discovery, outcome, true, formToken, agent, principal))
     }
     if (req.method === 'GET' && url.pathname === '/provisioned') {
-      const handoff = handoffs.get(url.searchParams.get('state'))
+      const state = url.searchParams.get('state')
+      const handoff = handoffs.get(state)
       const agent = url.searchParams.get('agent')
       const owner = url.searchParams.get('owner')
-      if (!handoff || handoff.expires < Date.now() || !plcDid(agent) || !identifier(owner) || agent === owner) {
+      if (!handoff || handoff.profileId !== profile.id || handoff.expires < Date.now() || !plcDid(agent) || !identifier(owner) || agent === owner) {
         return res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('This signup handoff is invalid or expired. Check the new agent DID manually.')
       }
       const outcome = await verify(handoff.handle, handoff.principal).catch(() => unavailable)
       if (outcome.agentDid !== agent || outcome.principalDid !== owner) {
         return res.writeHead(409, { 'Content-Type': 'text/plain; charset=utf-8' }).end('The returned identities could not be confirmed. Check the binding manually.')
+      }
+      // Verification yields, so another callback or a profile reset may have won.
+      if (handoff.expires < Date.now() || profiles.get(profile.id) !== profile || !handoffs.delete(state)) {
+        return res.writeHead(400).end('This signup handoff is invalid or expired. Check the new agent DID manually.')
       }
       Object.assign(profile, { agent, principal: owner, plan: handoff.plan, attempted: true, provisioned: true })
       return page(outcome)

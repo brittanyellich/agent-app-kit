@@ -2,6 +2,8 @@
 
 Choose a host that can run your app's runtime, serve a stable HTTPS origin, keep signing keys private, and restore OAuth sessions after a restart. An existing app host with a managed database and secret store can do this. Cloudflare is one worked example. User records still live on the user's atproto PDS or in the intended Space; the app host keeps the operational state needed to serve requests.
 
+If you also run a PDS, [use separate registrable domains](https://atproto.com/guides/going-to-production) for the app and PDS so user uploads are isolated from the app. For example, pair `example.app` with `example-pds.net`.
+
 ## Give this to your agent
 
 > Help me deploy this app. Read its runtime, OAuth metadata, storage adapter, and deployment config. Use my existing host if it meets the requirements, or walk me through the Cloudflare path below. Confirm the account, staging and production origins, expected billable resources, and which environment I want you to deploy. Reuse existing resources and give me the previous release and rollback path. Run the checks yourself and tell me which ones passed on the final hostname.

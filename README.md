@@ -2,7 +2,9 @@
 
 Canonical public repository: [github.com/brittanyellich/agent-app-kit](https://github.com/brittanyellich/agent-app-kit). Live site: [agentapps.at](https://agentapps.at/).
 
-> Read this kit and help me design my app. Ask me what you need to know before choosing where the data lives or whose identity writes it.
+**Give this prompt to your agent**
+
+> Read https://github.com/brittanyellich/agent-app-kit and help me design one action for my app. Ask who can see it, who can change it, and whose identity acts. Show me a local test plan before writing any live data.
 
 ## Understand an agent app
 
@@ -22,6 +24,13 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 ## Build an agent app
 
 **Tell me one thing someone should be able to do with this app.** If you're the agent reading this, start there. Ask who may discover the app, who may read and write that item, and whose identity acts. Wait for answers before choosing storage. Then describe one action from intent to readback, name the permissions it needs, and use the relevant guides below.
+
+For example, “save a book” could mean a [public reading list](guides/public-saves.md) or a [private notebook](examples/planner.md). For the notebook, ask the agent to save a sample title locally, read it back as the owner, and verify that a nonmember can't read it.
+
+**Try the smallest example first.** [Validate one record](guides/lexicons.md#try-a-small-record-locally) with Node.js 22.18+ and npm. Expect `Valid observation`, then a validation error when you remove `text`. This checks the record shape without an account or server. Use the [local test kit](#test-an-agent-app-locally) to check access.
+
+<details>
+<summary>Find a guide by task</summary>
 
 | When you need to… | Read |
 | --- | --- |
@@ -43,9 +52,11 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Create or connect an owner’s private Space from a reviewed template | [Create or Connect a Space skill](skills/create-or-connect-a-space/SKILL.md) |
 | Review a marketing site or web app before release | [Website launch review skill](skills/website-launch-review/SKILL.md) |
 
+</details>
+
 ## Test an agent app locally
 
-From the kit checkout, install and build once, then run the acceptance suite on a fresh instance.
+Check the [build prerequisites](local-test-kit/README.md#build-and-run), including Rust and CMake. From the kit checkout, run the bundled scenarios on a fresh instance.
 
 ```sh
 npm ci --prefix local-test-kit

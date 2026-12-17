@@ -141,7 +141,7 @@ account and allows a local HTTP issuer. It checks OAuth consent and return to
 the editor, absence of a new app listing before confirmation, and readback
 of the confirmed batch with the imported AT Store URI preserved. Hosted
 identity discovery, client metadata, and directory indexing require their
-own checks. [Agent App Site PR #17](https://github.com/bluesky-social/agent-app-site/pull/17)
+own checks; see the live [agentapps.at](https://agentapps.at/) site.
 
 For a browser flow that binds its OAuth transaction to a cookie, start a
 fresh consent attempt and deliver the callback without that cookie. Assert

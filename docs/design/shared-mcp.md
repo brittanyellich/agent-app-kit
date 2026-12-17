@@ -291,7 +291,7 @@ The "acts for you" grant doesn't cover these: it's limited to personal collectio
 
 ## 8. Action API contract (Projects)
 
-Agreed with Projects against this design at `5d089e4`. This section is canonical. The prototype's working copy is `docs/contract.md` in the private `bluesky-social/atmosphere-mcp` repo.
+Agreed with Projects against this design at `5d089e4`. This section is canonical. The shared MCP prototype keeps a working copy that follows it.
 
 ### Names
 
@@ -372,15 +372,7 @@ The action path never uses Projects' OAuth server, so Projects' MCP client allow
 
 ### Where the code lives
 
-Recommendation: a **new repo, `bluesky-social/atmosphere-mcp`**, internal (private) during the prototype, and made public when the spec settles. The spec (this doc and the guide pointer lexicon) stays in agent-app-kit, and the repo implements it.
-
-| Option | For | Against |
-| --- | --- | --- |
-| New internal repo (`bluesky-social/atmosphere-mcp`) | It's a running service with its own deploys, secrets (confidential client keys) and security review. CI, issues and releases are separate from a docs kit. It can be private while the design is changing. | One more repo. Kit readers have to follow a link. Going public later needs a review. |
-| Inside agent-app-kit (for example `services/atmosphere-mcp/`) | One place for the spec and the code. Easy for kit readers to find. | The kit is public docs with no CI. Adding a service brings secrets handling, deploys and a security surface into a docs repo, and it can't be private during the prototype. |
-| In crate-projects | Closest to the first target. | Ties a generic service to one app, which is what the design is trying to avoid. |
-
-Other names considered: `shared-mcp`, `atproto-mcp`. `atmosphere-mcp` matches the "Atmosphere account" wording people see.
+The shared MCP prototype is a separate service from this kit. The spec (this doc and the guide pointer lexicon) stays in agent-app-kit; the prototype implements it. A running service brings its own deploys, secrets and security review, which don't belong in a public docs repo.
 
 **Acceptance criteria.**
 

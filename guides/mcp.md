@@ -62,48 +62,44 @@ If the person later chooses **Connect my agent**, authorize that MCP client sepa
 
 ## Accept the right redirect URIs
 
-An MCP server's authorization server sends the sign-in code to a redirect URI. Each AI app registers its own, either through dynamic client registration (DCR) or a Client ID Metadata Document (CIMD). Get this wrong and either the app can't connect, or a code can reach someone else.
+An MCP server's authorization server sends the sign-in code to a redirect URI. Each AI app registers its own through dynamic client registration (DCR). Keep DCR open to any agent client, and make the checks below do the protecting. Don't keep a list of approved app hosts: it drifts, and it shuts out new agents.
 
-### Known callbacks
+### Registration (DCR)
 
-| App | Redirect URI | Source |
-| --- | --- | --- |
-| Claude (claude.ai, Claude Desktop) | `https://claude.ai/api/mcp/auth_callback` | Claude's client metadata, `https://claude.ai/oauth/mcp-oauth-client-metadata` |
-| ChatGPT | `https://chatgpt.com/connector_platform_oauth_redirect` when your server returns `iss` (RFC 9207); otherwise `https://chatgpt.com/connector/oauth/{callback_id}` | [OpenAI authentication guide](https://developers.openai.com/apps-sdk/build/auth); stable CIMD `https://chatgpt.com/oauth/client.json` |
-| ChatGPT app review | `https://platform.openai.com/apps-manage/oauth` | Same guide |
-| Muse (Meta) | `https://agent.meta.ai/api/hatch/oauth/callback` | The callback Muse sends at registration, as observed in a working integration; no public doc found |
-| Local apps (Codex, Claude Code, editors) | `http://127.0.0.1:<port>/...` or `http://[::1]:<port>/...` | RFC 8252 loopback rule, below |
+- Accept a `redirect_uri` only if it uses `https`, or follows the loopback rule below.
+- Reject fragments, wildcards, `javascript:`, `data:` and other schemes, and plain `http` to any non-loopback host.
+- Store each URI exactly as sent, with the `client_name` (truncated and stripped of control characters).
+- Rate limit `/register` per IP address and overall.
+- Remove a registration once it has no live grant and is past a cleanup age (for example 90 days). Never remove a client that still has a live grant.
 
-Apps change these. Check each against its source before you rely on it, and record the date you checked.
+### Loopback (RFC 8252)
 
-### Two policies, one matching rule
+- Accept `http://127.0.0.1` and `http://[::1]`. Prefer these IP literals to `localhost` (section 8.3).
+- When matching (section 7.3), ignore only the port, because a native app picks a free one at run time. Scheme, host, path and query must still match exactly.
+- Any port is allowed only on loopback, never elsewhere.
 
-- **Open DCR.** Accept any `https` URI plus loopback. Any app can connect without your help. This is safe only because of the matching rule.
-- **Curated DCR.** Accept only the URIs in the table, plus loopback, plus URIs you add per app. A rejected app needs a code change, but a registration can never point a code at an arbitrary site.
+### Authorize and token
 
-Either way, once a client is registered:
-
-- `/authorize` compares `redirect_uri` byte for byte with the client's registered list. No normalising: a trailing slash, extra query, case change, fragment or look-alike host is a different URI.
-- `/token` requires the exact `redirect_uri` the code was issued for.
-- Loopback (RFC 8252 section 7.3): for `127.0.0.1` and `[::1]`, ignore the port when matching, since native apps pick a free port at run time. Match scheme, host and path exactly. Prefer IP literals to `localhost` (section 8.3). Never accept plain `http` for any other host.
-- Reject fragments, and `javascript:`, `data:` and custom schemes unless you've vetted the app.
+- `/authorize` compares `redirect_uri` byte for byte with the client's registered list, applying only the loopback port rule. There's no normalising: a trailing slash, an extra query, a case change or a look-alike host is a different URI.
+- Require PKCE with `S256`.
+- `/token` requires the `redirect_uri` from the authorization request the code came from.
+- On the consent screen, show the client name and the redirect host, so the person can tell whether "Claude" really sends the code to `claude.ai`.
 
 ### Rejecting a URI safely
 
-- Never redirect to a URI that didn't match. Return a 400 page or JSON error instead; redirecting with `error=` to an unverified URI is an open redirect.
-- If you show the rejected URI to help debugging, show scheme, host and path only. Drop the query and fragment (they can carry codes or tokens), strip control characters and bidi marks, truncate to about 200 characters, and HTML-escape it. Log the same redacted form.
+- Never redirect to a URI that didn't match. Return a 400 error page or JSON instead.
+- Name the rejected URI so it can be debugged, but show only its scheme, host, port and path. Drop the query and fragment, which can carry codes or tokens. Strip control characters and bidi marks, truncate to about 200 characters, HTML-escape it, and log the same redacted form.
 
-### Share one allowlist
+### Test fixtures
 
-If several of your services accept the same apps, keep the table in one module or JSON file that every server imports, with the source and checked date beside each entry. Add an app by adding a row; no server should name an app's URI itself. A test in each server should load the shared file, so a change can't reach one service and miss another.
+Use real app callbacks as test fixtures, not as an allowlist. Each one should register, match exactly, and reject near misses: a trailing slash, an extra query, a case change, a look-alike host and a fragment, with no redirect.
 
-### Onboarding checklist for a new app
-
-1. Find the URI in the app's own metadata or docs. If there's none, capture what it sends at registration and mark it as observed.
-2. Add it to the shared table with its source and date.
-3. Add a regression test: DCR accepts it; `/authorize` accepts the exact URI and rejects a trailing slash, extra query, case change, look-alike host and fragment, without redirecting; `/token` rejects a different URI.
-4. Connect once from the real app and check the code arrives.
-5. Re-check the source when the app changes its connector setup.
+| App | Redirect URI | Source (checked 2026-12-16) |
+| --- | --- | --- |
+| Claude | `https://claude.ai/api/mcp/auth_callback` | Claude's client metadata, `https://claude.ai/oauth/mcp-oauth-client-metadata` |
+| ChatGPT | `https://chatgpt.com/connector_platform_oauth_redirect`, or `https://chatgpt.com/connector/oauth/{callback_id}` when the server doesn't return `iss` | [OpenAI authentication guide](https://developers.openai.com/apps-sdk/build/auth) |
+| Muse (Meta) | `https://agent.meta.ai/api/hatch/oauth/callback` | Observed at registration; no public doc found |
+| Local app | `http://127.0.0.1:<any port>/callback` | RFC 8252 |
 
 ## Rehearse a reminder with known data
 

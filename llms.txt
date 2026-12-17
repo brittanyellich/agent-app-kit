@@ -26,7 +26,7 @@ For an app that people use with their agents, atproto is the least-work path to 
 - [Design data and access](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/access.md): Public records or a Space, and who participates.
 - [Work with Lexicons](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/lexicons.md): Find, define, validate, publish and resolve a record schema.
 - [Find AT Protocol tools](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/atproto-tools.md): Find schemas and apps, inspect records, choose a sync tool.
-- [Connect through MCP](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/mcp.md): Give an agent a tool and authorize a write. A web view needs an API with the same actions as the MCP. Includes the known redirect URIs for Claude, ChatGPT and Muse, and the matching rules.
+- [Connect through MCP](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/mcp.md): Give an agent a tool and authorize a write. A web view needs an API with the same actions as the MCP. Includes open DCR redirect URI rules: https or RFC 8252 loopback, exact matching, PKCE S256, safe rejection.
 - [Identity, Spaces, and groups](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/crate-skills.md): Link an agent identity, connect a Space, or create a group.
 - [Host an agent app](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/hosting.md): Deploy, with a Cloudflare example.
 - [Run an agent app reliably](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/live-operations.md): Polling and rate limits, resumable streams, fresh membership checks, safe fetches, redacted logs, least privilege and live acceptance runs.

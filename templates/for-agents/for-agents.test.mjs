@@ -179,3 +179,9 @@ test('the unknown-query rule appears only when the app says it is tested; extra 
   assert.throws(() => llmsTxt({ ...FIXTURE, extraRules: ['wait for Retry-After'] }), /only where the server sends it/)
   assert.match(forAgentsBlock(FIXTURE), /<h3>Rules and errors<\/h3>\n  <ul class="for-agents-rules">/)
 })
+
+test('lifetimes and error rows must be real text', () => {
+  for (const bad of [{ accessTokenLifetime: '' }, { accessTokenLifetime: 3600 }, { refresh: '' }, { refresh: undefined }, { errors: [{ status: 403, meaning: 'x' }] }, { errors: [{ status: 403, meaning: ' ', action: 'y' }] }]) {
+    assert.throws(() => llmsTxt({ ...FIXTURE, ...bad }), TypeError, JSON.stringify(bad))
+  }
+})

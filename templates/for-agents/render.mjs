@@ -82,6 +82,7 @@ export const DEFAULT_ORDER = ['purpose', 'firstCall', 'signin', 'scopes', 'lifet
 
 function checkErrors(rows) {
   for (const e of rows) {
+    if (typeof e.meaning !== 'string' || !e.meaning.trim() || typeof e.action !== 'string' || !e.action.trim()) throw new TypeError('error row needs meaning and action text')
     if (!Number.isInteger(e.status) || e.status < 400 || e.status > 599) throw new TypeError('error row needs a 4xx or 5xx status')
     if (e.code !== undefined && !/^[a-z][a-z0-9_]*$/.test(e.code)) throw new TypeError('error code must be snake_case')
     if (/retry-after/i.test(`${e.meaning} ${e.action}`) && e.retryAfter !== true) throw new TypeError('mention Retry-After only where the server sends it (retryAfter: true)')
@@ -96,6 +97,9 @@ export function assertConfigured(c) {
   const r = c.registration
   if (r?.dcr === true) safeUrl(r.endpoint)
   else if (!(r?.dcr === false && typeof r.how === 'string' && r.how)) throw new TypeError('registration must be { dcr: true, endpoint } or { dcr: false, how }')
+  const text = (v) => typeof v === 'string' && v.trim() !== ''
+  if (!text(c.accessTokenLifetime)) throw new TypeError('accessTokenLifetime must be text')
+  if (c.refresh !== null && !text(c.refresh)) throw new TypeError('refresh must be text, or null when no refresh token is issued')
   checkErrors(c.errors ?? DEFAULT_ERRORS)
   if (c.extraRules != null && (!Array.isArray(c.extraRules) || c.extraRules.some((r) => typeof r !== 'string' || !r))) throw new TypeError('extraRules must be non-empty strings')
   checkErrors((c.extraRules ?? []).map((r) => ({ status: 400, meaning: r, action: 'x' })))

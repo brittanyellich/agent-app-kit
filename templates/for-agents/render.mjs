@@ -58,6 +58,9 @@ export const TABHOARD_EXAMPLE = {
 
 // Refuses to render while a {{PLACEHOLDER}} is left in the config.
 export function assertConfigured(c) {
+  mcpUrl(c)
+  safeUrl(c.authorizationServer)
+  safeUrl(c.docsUrl)
   const left = JSON.stringify(c).match(/\{\{[A-Z_]+\}\}/g)
   if (left) throw new TypeError(`unset placeholders: ${[...new Set(left)].join(', ')}`)
   return c
@@ -66,7 +69,7 @@ export function assertConfigured(c) {
 const errorRows = (c) => (c.errors ?? DEFAULT_ERRORS).map((e) => `${e.status}: ${e.meaning}. ${e.action[0].toUpperCase()}${e.action.slice(1)}.`)
 
 export function mcpUrl(c) {
-  if (typeof c.mcpPath !== 'string' || !c.mcpPath.startsWith('/') || c.mcpPath.startsWith('//')) throw new TypeError('mcpPath must be a path on origin')
+  if (typeof c.mcpPath !== 'string' || !c.mcpPath.startsWith('/') || c.mcpPath.startsWith('//') || /[?#]/.test(c.mcpPath)) throw new TypeError('mcpPath must be a path on origin')
   const url = new URL(c.mcpPath, c.origin)
   if (url.origin !== new URL(c.origin).origin) throw new TypeError('mcpPath must stay on origin')
   return safeUrl(url.href)
@@ -150,7 +153,7 @@ export function llmsTxt(c) {
 ## For agents
 
 - MCP server (Streamable HTTP): ${f.mcp}
-- Sign-in: OAuth 2.1 with PKCE (S256). Register your client with Dynamic Client Registration at the authorization server (${md(c.authorizationServer)}); its metadata is at /.well-known/oauth-authorization-server.
+- Sign-in: OAuth 2.1 with PKCE (S256). Register your client with Dynamic Client Registration at the authorization server (${safeUrl(c.authorizationServer)}); its metadata is at /.well-known/oauth-authorization-server.
 - Protected-resource metadata: ${f.metaRoot}${f.metaPath ? ` and ${f.metaPath}` : ''}
 - Scopes: ${c.scopes.map((s) => `\`${md(s.name)}\` (${md(s.what)})`).join(', ')}. Ask only for what the task needs.
 - Lifetimes: access tokens ${md(c.accessTokenLifetime)}; refresh ${md(c.refreshLifetime)}.

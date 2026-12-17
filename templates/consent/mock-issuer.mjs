@@ -33,6 +33,7 @@ export const FIXTURE = {
 // `issuer` is this server's origin. An interaction belongs to one issuer, one browser (cookie
 // hash) and one validated authorization request, and each step is allowed only once.
 export function createMockIssuer({ issuer, fixture = FIXTURE } = {}) {
+  if (typeof issuer !== 'string' || new URL(issuer).origin !== issuer) throw new Error('issuer must be an origin')
   const interactions = new Map()
   const grants = []
 

@@ -141,6 +141,8 @@ test('wrong CSRF, browser or issuer fails closed with no redirect and no grant',
   }
   assert.equal(a.grants.length, 0)
   assert.throws(() => a.startInteraction({ redirectUri: 'https://evil.example/cb' }), /not registered/)
+  assert.throws(() => createMockIssuer(), /origin/)
+  assert.throws(() => createMockIssuer({ issuer: 'https://issuer.example/path' }), /origin/)
   // An interaction from one issuer is unknown to another.
   const b = createMockIssuer({ issuer: 'https://other.example' })
   assert.equal(b.decide({ cookie: it.browser, form: form({ interaction: it.id, csrf: it.csrf, decision: 'allow' }) }).status, 400)

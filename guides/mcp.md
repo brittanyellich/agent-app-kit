@@ -83,12 +83,12 @@ An MCP server's authorization server sends the sign-in code to a redirect URI. E
 - `/authorize` compares `redirect_uri` byte for byte with the client's registered list, applying only the loopback port rule. There's no normalising: a trailing slash, an extra query, a case change or a look-alike host is a different URI.
 - Require PKCE with `S256`.
 - `/token` requires the `redirect_uri` from the authorization request the code came from.
-- On the consent screen, show the client name and the redirect host. Under open DCR the name is whatever the client claimed, so label it as such and give the host the weight: the host is what decides where the code goes.
+- On the consent screen, show the client name and the redirect host. Under open DCR the name is whatever the client claimed, so label it as such and give the host the weight. The exact registered URI decides where the code goes; the host is the part a person can judge.
 
 ### Rejecting a URI safely
 
 - Never redirect to a URI that didn't match. Return a 400 error page or JSON instead.
-- Name the rejected URI so it can be debugged; if it doesn't parse, say so without echoing it. Otherwise but show only its scheme, host, port and path. Drop the query and fragment, which can carry codes or tokens. Strip control characters and bidi marks, truncate to about 200 characters, HTML-escape it, and log the same redacted form.
+- Name the rejected URI so it can be debugged; if it doesn't parse, say so without echoing it. Otherwise show only its scheme, host, port and path. Drop the query and fragment, which can carry codes or tokens. Strip control characters and bidi marks, truncate to about 200 characters, HTML-escape it, and log the same redacted form.
 
 ### Test fixtures
 

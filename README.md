@@ -43,6 +43,7 @@ For example, “save a book” could mean a [public reading list](guides/public-
 | Accept any agent client's redirect URI safely (open DCR) | [Accept the right redirect URIs](guides/mcp.md#accept-the-right-redirect-uris) |
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
 | Style an honest, accessible OAuth consent screen (no JS) | [Style the OAuth consent screen](guides/consent-screen.md) |
+| Tell agents how to use your app (homepage block, llms.txt, MCP instructions, 401) | [Tell agents how to use your app](guides/for-agents.md) |
 | Publish an app with a community app profile or distribute it privately | [Publish and connect](guides/discovery.md) |
 | Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
 | Tag agents, show their principal, and sign agents in | [Show agent identity in app UIs](guides/agent-identity.md) |

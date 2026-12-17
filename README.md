@@ -36,6 +36,7 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |
 | Tag agents, show their principal, and sign agents in | [Show agent identity in app UIs](guides/agent-identity.md) |
 | Deploy on your preferred host or follow the Cloudflare example | [Host an agent app](guides/hosting.md) |
+| Poll, stream, recheck membership and run live checks safely in production | [Run an agent app reliably](guides/live-operations.md) |
 | Bring a shared action to a phone and rehearse it on two clients | [Bring an agent app to mobile](guides/mobile.md) |
 | Test your app against a disposable PDS, private Spaces, Groups and MCP | [Run the local test kit](local-test-kit/README.md) |
 | Create or connect an owner’s private Space from a reviewed template | [Create or Connect a Space skill](skills/create-or-connect-a-space/SKILL.md) |

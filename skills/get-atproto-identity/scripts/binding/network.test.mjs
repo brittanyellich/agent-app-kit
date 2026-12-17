@@ -71,3 +71,31 @@ test("unsafe protocols and literal addresses fail before any request", async () 
   ])
     await assert.rejects(publicFetch(url));
 });
+
+test("account discovery bounds streamed bodies before JSON validation", async (t) => {
+  const url = "https://account.example.test/";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(256 * 1024));
+            controller.enqueue(new Uint8Array(1));
+            controller.close();
+          },
+        }),
+      ),
+  );
+  await assert.rejects((await publicFetch(url)).text(), /too large/);
+});
+
+test("account discovery preserves small responses and status", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ ok: true }, { status: 201 }),
+  );
+  const response = await publicFetch("https://account.example.test/");
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { ok: true });
+});

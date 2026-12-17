@@ -61,6 +61,7 @@ test('llms.txt keeps each config value on its own line', () => {
 
 test('protected-resource metadata: root and path forms, resource is the MCP URL', () => {
   assert.deepEqual(metadataPaths(FIXTURE), { root: '/.well-known/oauth-protected-resource', path: '/.well-known/oauth-protected-resource/mcp' })
+  assert.equal(metadataPaths({ ...FIXTURE, mcpPath: '/mcp/' }).path, '/.well-known/oauth-protected-resource/mcp/')
   assert.deepEqual(metadataPaths({ ...FIXTURE, mcpPath: '/' }), { root: '/.well-known/oauth-protected-resource', path: null })
   const m = protectedResourceMetadata(FIXTURE)
   assert.equal(m.resource, 'https://notes.example/mcp')

@@ -42,7 +42,7 @@ export function mcpUrl(c) {
 // RFC 9728: root metadata, plus the path-suffixed form for a resource with a path. Serve both;
 // clients differ in which one they try first.
 export function metadataPaths(c) {
-  const path = new URL(mcpUrl(c)).pathname.replace(/\/$/, '')
+  const path = new URL(mcpUrl(c)).pathname // kept exactly, including a trailing slash (RFC 9728 3.1)
   return {
     root: '/.well-known/oauth-protected-resource',
     path: path && path !== '/' ? `/.well-known/oauth-protected-resource${path}` : null,

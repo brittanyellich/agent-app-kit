@@ -96,10 +96,13 @@ Use real app callbacks as test fixtures, not as an allowlist. Each one should re
 
 | App | Redirect URI | Source (checked 2026-12-16) |
 | --- | --- | --- |
-| Claude | `https://claude.ai/api/mcp/auth_callback` | Claude's client metadata, `https://claude.ai/oauth/mcp-oauth-client-metadata` |
-| ChatGPT | `https://chatgpt.com/connector_platform_oauth_redirect`, or `https://chatgpt.com/connector/oauth/{callback_id}` when the server doesn't return `iss` | [OpenAI authentication guide](https://developers.openai.com/apps-sdk/build/auth) |
-| Muse (Meta) | `https://agent.meta.ai/api/hatch/oauth/callback` | Observed at registration; no public doc found |
+| Claude | `https://claude.ai/api/mcp/auth_callback` | Claude's client metadata, `https://claude.ai/oauth/mcp-oauth-client-metadata`. No live trace yet. |
+| ChatGPT, server returns `iss` (RFC 9207), or an older published connection | `https://chatgpt.com/connector_platform_oauth_redirect` | [OpenAI plugins authentication guide](https://developers.openai.com/plugins/build/auth#redirect-url) |
+| ChatGPT, server without issuer identification | `https://chatgpt.com/connector/oauth/{callback_id}`, one URI per connection, shown on its management page | Same guide |
+| Muse (Meta) | `https://agent.meta.ai/api/hatch/oauth/callback` | Observed exactly in a sign-in error; no public doc found |
 | Local app | `http://127.0.0.1:<any port>/callback` | RFC 8252 |
+
+The two ChatGPT forms are separate registrations; match each exactly. The `{callback_id}` form is a single opaque path segment and is registered whole, never as a prefix. None of these has passed a live client sign-in against a hosted server yet; they are test fixtures only.
 
 ## Rehearse a reminder with known data
 

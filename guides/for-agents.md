@@ -16,7 +16,7 @@ The template is in [`templates/for-agents/`](../templates/for-agents/). One conf
 node --test templates/for-agents/
 ```
 
-The fixture app (Example Notes), its URL, scopes, lifetimes and limits are examples only. Replace each one with your app's real values.
+The fixture app (Example Notes), its URL, scopes and limits are examples only. Replace each one with your app's real values. Token and grant lifetimes are `{{PLACEHOLDERS}}` on purpose: there is no universal policy, and the template refuses to render until you set yours. `TABHOARD_EXAMPLE` shows one real app's choices (15-minute access tokens, rotating refresh tokens, 45 days absolute with no extension) as an example only.
 
 ## What to say
 
@@ -28,14 +28,26 @@ The fixture app (Example Notes), its URL, scopes, lifetimes and limits are examp
 | Scopes | Each scope with a plain description. | So an agent asks only for what the task needs. |
 | Lifetimes | Access token lifetime, and refresh lifetime and whether use extends it. | So a scheduled agent knows whether it can run unattended. |
 | First call | One read-only tool, such as `whoami`, and what it confirms. | Confirms the account and permissions before anything changes. |
-| Limits and errors | Rate limits, size limits, and the rules below. | Agents retry by default; say how to do it safely. |
+| Limits and errors | Rate limits, size limits, the rules below, and what each error status means **in your app**. | Agents retry by default; say how to do it safely. |
 
 ## Rules to include word for word
 
 - **Re-read, never re-post.** After a timeout or unclear error, read the current state first. Never repeat a write: it may already have happened.
 - **Unknown query parameters are ignored.** Some clients add their own, such as OpenCode's `?codemode=false`. Your server must accept and ignore them; never fail or change behavior because of one. Match on the path, not the whole URL, and never put a client-added parameter into a resource or audience comparison.
-- **401 means sign in, 403 means not allowed.** Asking again won't fix a 403.
-- **429 means wait.** Send `Retry-After` and say so.
+
+## Error rows are per app
+
+`DEFAULT_ERRORS` says 401 means sign in, 403 means signed in but not allowed, and 429 means wait for `Retry-After`. If a status means something else in your app, set `errors` to your own rows. For example, TabHoard answers 403 to a cross-origin browser request, which says nothing about the agent's access:
+
+```js
+errors: [
+  DEFAULT_ERRORS[0],
+  { status: 403, meaning: 'a cross-origin browser request was refused', action: 'call from your MCP client or server, not a web page on another origin' },
+  DEFAULT_ERRORS[2],
+]
+```
+
+The OAuth error helper follows RFC 6750: `invalid_request` 400, `invalid_token` 401, `insufficient_scope` 403.
 
 ## Discovery: metadata and 401
 

@@ -1,8 +1,10 @@
 // node --test templates/for-agents/   (Node 22+, no dependencies)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FIXTURE, forAgentsBlock, llmsTxt, metadataPaths, protectedResourceMetadata, serverInstructions, unauthorized } from './render.mjs'
+import { FIXTURE as TEMPLATE, TABHOARD_EXAMPLE, DEFAULT_ERRORS, assertConfigured, forAgentsBlock, llmsTxt, metadataPaths, protectedResourceMetadata, serverInstructions, unauthorized } from './render.mjs'
 
+// The template's lifetimes are placeholders; tests fill them like an app would.
+const FIXTURE = { ...TEMPLATE, accessTokenLifetime: '1 hour', refreshLifetime: '30 days without use; renewing resets it' }
 const HOSTILE = '"><script>alert(1)</script><img src=x onerror=alert(1)>'
 
 test('every surface states the same MCP URL, first call and rules', () => {
@@ -77,4 +79,33 @@ test('401 points to the metadata in the header and the body, and is not cached',
   const body = JSON.parse(r.body)
   assert.equal(body.resource_metadata, 'https://notes.example/.well-known/oauth-protected-resource/mcp')
   assert.match(body.message, /Sign in/)
+})
+
+test('lifetimes are placeholders: nothing renders until the app sets them', () => {
+  assert.throws(() => assertConfigured(TEMPLATE), /ACCESS_TOKEN_LIFETIME.*REFRESH_POLICY/)
+  for (const f of [forAgentsBlock, llmsTxt, serverInstructions]) assert.throws(() => f(TEMPLATE), TypeError)
+})
+
+test('error rows are per app: TabHoard example 403 is a cross-origin refusal, with its own lifetimes', () => {
+  const c = { ...FIXTURE, ...TABHOARD_EXAMPLE }
+  for (const s of [forAgentsBlock(c), llmsTxt(c), serverInstructions(c)]) {
+    assert.match(s, /403: a cross-origin browser request was refused/)
+    assert.ok(!s.includes('signed in but not allowed'))
+    assert.match(s, /15 minutes/)
+    assert.match(s, /45 days absolute/)
+  }
+  for (const s of [forAgentsBlock(FIXTURE), llmsTxt(FIXTURE)]) assert.match(s, /403: signed in but not allowed/)
+  assert.equal(DEFAULT_ERRORS.length, 3)
+})
+
+test('custom error rows are escaped in HTML and kept on one line in llms.txt', () => {
+  const c = { ...FIXTURE, errors: [{ status: 403, meaning: '<b>x</b>\n## Injected', action: 'y' }] }
+  assert.ok(!forAgentsBlock(c).includes('<b>'))
+  assert.ok(!/^## Injected/m.test(llmsTxt(c)))
+})
+
+test('bearer error codes map to their RFC 6750 statuses', () => {
+  assert.equal(unauthorized(FIXTURE, { error: 'invalid_request' }).status, 400)
+  assert.equal(unauthorized(FIXTURE).status, 401)
+  assert.equal(unauthorized(FIXTURE, { error: 'insufficient_scope' }).status, 403)
 })

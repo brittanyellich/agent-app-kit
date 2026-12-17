@@ -15,8 +15,10 @@ export const FIXTURE = {
     { name: 'notes:read', what: 'Read your notes' },
     { name: 'notes:write', what: 'Create and edit your notes' },
   ],
-  accessTokenLifetime: '1 hour',
-  refreshLifetime: '30 days without use; renewing resets it',
+  // Placeholders: set your server's real policy. There is no universal lifetime.
+  accessTokenLifetime: '{{ACCESS_TOKEN_LIFETIME}}',
+  refreshLifetime: '{{REFRESH_POLICY}}',
+  errors: null, // null uses DEFAULT_ERRORS; set your own rows when a status means something else
   firstCall: { tool: 'whoami', why: 'confirms which account you are acting for and what you may do' },
   limits: '60 tool calls a minute per connection; replies over 1 MiB are refused',
   docsUrl: 'https://notes.example/docs/agents',
@@ -33,7 +35,35 @@ export function safeUrl(u) {
   return String(u) // validated, returned as written (an issuer must match exactly)
 }
 
-const BEARER_ERRORS = new Set(['invalid_request', 'invalid_token', 'insufficient_scope'])
+// RFC 6750 3.1 status for each bearer error code.
+const BEARER_STATUS = { invalid_request: 400, invalid_token: 401, insufficient_scope: 403 }
+
+// What each status means for agents. Per app: a 403 isn't always "signed in but not allowed".
+export const DEFAULT_ERRORS = [
+  { status: 401, meaning: 'not signed in, or the token expired', action: 'sign in or renew through OAuth; follow `resource_metadata` in the `WWW-Authenticate` header' },
+  { status: 403, meaning: 'signed in but not allowed', action: 'asking again won\'t help' },
+  { status: 429, meaning: 'too many requests', action: 'wait for `Retry-After` before the next call' },
+]
+
+// A worked example only, from one real app (TabHoard), showing app-specific rows and policy.
+export const TABHOARD_EXAMPLE = {
+  accessTokenLifetime: '15 minutes',
+  refreshLifetime: 'rotating refresh tokens, 45 days absolute from sign-in; renewing never extends it',
+  errors: [
+    DEFAULT_ERRORS[0],
+    { status: 403, meaning: 'a cross-origin browser request was refused', action: 'call from your MCP client or server, not a web page on another origin' },
+    DEFAULT_ERRORS[2],
+  ],
+}
+
+// Refuses to render while a {{PLACEHOLDER}} is left in the config.
+export function assertConfigured(c) {
+  const left = JSON.stringify(c).match(/\{\{[A-Z_]+\}\}/g)
+  if (left) throw new TypeError(`unset placeholders: ${[...new Set(left)].join(', ')}`)
+  return c
+}
+
+const errorRows = (c) => (c.errors ?? DEFAULT_ERRORS).map((e) => `${e.status}: ${e.meaning}. ${e.action[0].toUpperCase()}${e.action.slice(1)}.`)
 
 export function mcpUrl(c) {
   return safeUrl(new URL(c.mcpPath, c.origin).href)
@@ -62,11 +92,11 @@ export function protectedResourceMetadata(c) {
 // 401 for a request without a valid token. The header is what clients follow; the body helps a
 // model or person reading the raw reply. Neither echoes the request.
 export function unauthorized(c, { error = 'invalid_token' } = {}) {
-  if (!BEARER_ERRORS.has(error)) throw new TypeError('unknown bearer error code')
+  if (!(error in BEARER_STATUS)) throw new TypeError('unknown bearer error code')
   const metadata = new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
   return {
     // insufficient_scope means signed in but not permitted: 403 (RFC 6750 3.1).
-    status: error === 'insufficient_scope' ? 403 : 401,
+    status: BEARER_STATUS[error],
     headers: {
       'content-type': 'application/json',
       'cache-control': 'no-store',
@@ -92,21 +122,22 @@ function facts(c) {
 const RULES = [
   'Re-read state before acting again. After a timeout or an unclear error, read first; never re-post a write, because it may already have happened.',
   'Unknown query parameters on the MCP URL are ignored (for example a client-added `?codemode=false`), so they never change behavior or cause an error.',
-  'A 401 means sign in (or renew) through OAuth; follow `resource_metadata` in the `WWW-Authenticate` header. A 403 means you are signed in but not allowed; asking again won\'t help.',
-  'A 429 carries `Retry-After`; wait that long before the next call.',
 ]
 
 export function serverInstructions(c) {
+  assertConfigured(c)
   return [
     `${c.name}: ${c.purpose}`,
     `Scopes: ${c.scopes.map((s) => `${s.name} (${s.what})`).join(', ')}. Access tokens last ${c.accessTokenLifetime}; refresh ${c.refreshLifetime}. Sign-in details: ${new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href}.`,
     `Start with \`${c.firstCall.tool}\`: it ${c.firstCall.why}.`,
     `Limits: ${c.limits}.`,
     ...RULES,
+    ...errorRows(c),
   ].join('\n')
 }
 
 export function llmsTxt(c) {
+  assertConfigured(c)
   const f = facts(c)
   const md = (s) => String(s).replace(/[\r\n]+/g, ' ')
   return `# ${md(c.name)}
@@ -125,7 +156,7 @@ export function llmsTxt(c) {
 
 ## Rules
 
-${RULES.map((r) => `- ${r}`).join('\n')}
+${[...RULES, ...errorRows(c)].map((r) => `- ${md(r)}`).join('\n')}
 
 ## More
 
@@ -134,6 +165,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 }
 
 export function forAgentsBlock(c) {
+  assertConfigured(c)
   const f = facts(c)
   const code = (s) => `<code>${esc(s)}</code>`
   const rule = (r) => esc(r).replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -148,7 +180,7 @@ export function forAgentsBlock(c) {
     <dt>First call</dt><dd>${code(c.firstCall.tool)}: ${esc(c.firstCall.why)}.</dd>
     <dt>Limits</dt><dd>${esc(c.limits)}.</dd>
   </dl>
-  <ul class="for-agents-rules">${RULES.map((r) => `<li>${rule(r)}</li>`).join('')}</ul>
+  <ul class="for-agents-rules">${[...RULES, ...errorRows(c)].map((r) => `<li>${rule(r)}</li>`).join('')}</ul>
   <p>Machine-readable: <a href="/llms.txt">/llms.txt</a> · <a href="${esc(safeUrl(c.docsUrl))}">Agent docs</a></p>
 </section>`
 }

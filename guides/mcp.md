@@ -65,7 +65,7 @@ Test each way a client can identify itself, and each redirect form, that you sup
 - **Loopback redirect:** repeat with a native client that uses a `http://127.0.0.1:<port>` redirect URI, through each identification path above that you support.
 - **Unsupported paths:** a registration type you don't support, or a missing server setting such as an absent signing key or refresh lifetime, must fail with an explicit error at registration or authorize. It must never issue an access-only token.
 
-**Check the client side after consent.** For example, OpenCode's log (observed with OpenCode opencode v2.3.2, December 2026; formats can change between versions) shows `mcp oauth authorization completed`, with `hasRefreshToken=true`. If your client doesn't log this, check its stored connection for a refresh credential without printing it. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
+**Check the client side after consent.** For example, OpenCode's log (observed with OpenCode 2.3.2, December 2026; formats can change between versions) shows `mcp oauth authorization completed`, with `hasRefreshToken=true`. If your client doesn't log this, check its stored connection for a refresh credential without printing it. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
 
 **When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent suggests renewal failed, though a network, issuer or clock problem can look the same. First check whether a refresh credential was stored, using the flag above. If none was stored, the grant was access-only. If one was present, check whether the client attempted a refresh and how the server answered. Then look for a failed rotation. The usual causes are:
 
@@ -82,11 +82,11 @@ Give your agent wording like this in the app guide or skill:
 
 > The MCP client renews access by itself. Don't request, read, store or paste tokens. If a call fails because the server needs sign-in again, retry it once. If it still fails, stop and give the person the reconnect command for this server, then wait. Never open or complete the consent page yourself, and never retry in a loop. Mention an upcoming expiry only when the server or client has reported it.
 
-**What a healthy connection looks like.** After consent, OpenCode logs `mcp oauth authorization completed` with `hasRefreshToken=true` and an `expiresIn` value (observed with OpenCode opencode v2.3.2, December 2026). Other clients may record the same facts differently. Check only these metadata fields: whether a refresh credential exists, and the access-token lifetime. Never check the credential values.
+**What a healthy connection looks like.** After consent, OpenCode logs `mcp oauth authorization completed` with `hasRefreshToken=true` and an `expiresIn` value (observed with OpenCode 2.3.2, December 2026). Other clients may record the same facts differently. Check only these metadata fields: whether a refresh credential exists, and the access-token lifetime. Never check the credential values.
 
 **The reconnect command.** In OpenCode it's `opencode mcp auth <server>`, where `<server>` is the name in the client's configuration. If the client runs with its own home or profile, include it, for example `OPENCODE_HOME=~/.paseo/opencode-home opencode mcp auth <server>`. Substitute the actual home or profile and server name before handing it to the person.
 
-**Expiry.** The 30-day idle and 90-day absolute limits from [Choose OAuth session lifetimes](#choose-oauth-session-lifetimes) are policy targets. The upstream issuer can shorten them. An agent that uses the connection keeps renewing it within the absolute limit, so active use shouldn't need a prompt every month. State a date only when the server reports one.
+**Expiry.** The 30-day idle and 90-day absolute limits from [Choose OAuth session lifetimes](#choose-oauth-session-lifetimes) are policy targets. The upstream issuer can shorten them. An agent that uses the connection keeps renewing it within the absolute limit, so active use shouldn't need a prompt every month, unless the upstream issuer's own limits are shorter. State a date only when the server reports one.
 
 ### When the website needs a login
 

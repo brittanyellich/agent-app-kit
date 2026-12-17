@@ -36,8 +36,9 @@ test('llms.txt has the expected sections', () => {
 })
 
 test('homepage block escapes every config value and has a labelled section', () => {
-  const html = forAgentsBlock({ ...FIXTURE, purpose: HOSTILE, limits: HOSTILE, scopes: [{ name: HOSTILE, what: HOSTILE }], firstCall: { tool: HOSTILE, why: HOSTILE }, docsUrl: 'https://notes.example/a?b="><script>' })
+  const html = forAgentsBlock({ ...FIXTURE, purpose: HOSTILE, limits: HOSTILE, scopes: [{ name: HOSTILE, what: HOSTILE }], firstCall: { tool: HOSTILE, why: HOSTILE }, docsUrl: 'https://notes.example/docs?a=1&b=2' })
   assert.ok(!html.includes('<script>') && !html.includes('<img'))
+  assert.ok(html.includes('href="https://notes.example/docs?a=1&amp;b=2"'))
   assert.match(html, /<section class="for-agents" aria-labelledby="for-agents-title">/)
   assert.match(html, /<h2 id="for-agents-title">For agents<\/h2>/)
 })
@@ -86,7 +87,7 @@ test('401 points to the metadata in the header and the body, and is not cached',
 
 test('lifetimes are placeholders: nothing renders until the app sets them', () => {
   assert.throws(() => assertConfigured(TEMPLATE), /ACCESS_TOKEN_LIFETIME.*REFRESH_POLICY/)
-  for (const f of [forAgentsBlock, llmsTxt, serverInstructions]) assert.throws(() => f(TEMPLATE), TypeError)
+  for (const f of [forAgentsBlock, llmsTxt, serverInstructions, protectedResourceMetadata, unauthorized]) assert.throws(() => f(TEMPLATE), TypeError)
 })
 
 test('error rows are per app: TabHoard example 403 is a cross-origin refusal, with its own lifetimes', () => {
@@ -115,6 +116,7 @@ test('bearer error codes map to their RFC 6750 statuses', () => {
 
 test('authorization-server metadata URL follows RFC 8414 for issuers with a path', () => {
   assert.equal(authServerMetadataUrl('https://notes.example'), 'https://notes.example/.well-known/oauth-authorization-server')
+  for (const bad of ['https://auth.example/?x=1', 'https://auth.example/#f', 'https://auth.example/i?']) assert.throws(() => authServerMetadataUrl(bad), TypeError)
   assert.equal(authServerMetadataUrl('https://auth.example/issuer'), 'https://auth.example/.well-known/oauth-authorization-server/issuer')
   assert.ok(llmsTxt({ ...FIXTURE, authorizationServer: 'https://auth.example/issuer' }).includes('https://auth.example/.well-known/oauth-authorization-server/issuer'))
 })

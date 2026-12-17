@@ -49,6 +49,7 @@ const MESSAGES = {
 // RFC 8414 3.1: the well-known segment goes between the host and the issuer's path.
 export function authServerMetadataUrl(issuer) {
   const u = new URL(safeUrl(issuer))
+  if (u.search || u.hash || issuer.includes('#') || issuer.includes('?')) throw new TypeError('issuer has no query or fragment (RFC 8414 2)')
   return `${u.origin}/.well-known/oauth-authorization-server${u.pathname === '/' ? '' : u.pathname}`
 }
 
@@ -73,7 +74,7 @@ export const TABHOARD_EXAMPLE = {
 // Refuses to render while a {{PLACEHOLDER}} is left in the config.
 export function assertConfigured(c) {
   mcpUrl(c)
-  safeUrl(c.authorizationServer)
+  authServerMetadataUrl(c.authorizationServer)
   safeUrl(c.docsUrl)
   const left = JSON.stringify(c).match(/\{\{[A-Z_]+\}\}/g)
   if (left) throw new TypeError(`unset placeholders: ${[...new Set(left)].join(', ')}`)
@@ -100,6 +101,7 @@ export function metadataPaths(c) {
 }
 
 export function protectedResourceMetadata(c) {
+  assertConfigured(c)
   return {
     resource: mcpUrl(c),
     authorization_servers: [safeUrl(c.authorizationServer)],
@@ -112,6 +114,7 @@ export function protectedResourceMetadata(c) {
 // 401 for a request without a valid token. The header is what clients follow; the body helps a
 // model or person reading the raw reply. Neither echoes the request.
 export function unauthorized(c, { error = 'invalid_token' } = {}) {
+  assertConfigured(c)
   if (!Object.hasOwn(BEARER_STATUS, error)) throw new TypeError('unknown bearer error code')
   const metadata = new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
   return {

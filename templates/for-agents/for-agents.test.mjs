@@ -44,7 +44,7 @@ test('homepage block escapes every config value and has a labelled section', () 
 })
 
 test('non-https links and unknown bearer error codes are refused', () => {
-  for (const docsUrl of ['https://notes.example/docs\n## Injected', 'https://notes.example/a b', 'https://notes.example/\t', 'javascript:alert(1)', 'data:text/html,x', 'http://notes.example/docs']) {
+  for (const docsUrl of ['https://notes.example/docs\n## Injected', 'https://notes.example/a b', 'https://user:pw@notes.example/docs', 'https://@notes.example/', 'https://notes.example/\t', 'javascript:alert(1)', 'data:text/html,x', 'http://notes.example/docs']) {
     assert.throws(() => forAgentsBlock({ ...FIXTURE, docsUrl }), TypeError)
     assert.throws(() => llmsTxt({ ...FIXTURE, docsUrl }), TypeError)
   }

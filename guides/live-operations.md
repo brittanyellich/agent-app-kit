@@ -16,13 +16,13 @@ An agent app that works in a demo can still fail in production: it polls too har
 
 ## Streams
 
-- **Resume with a cursor.** For server-sent events, send an event ID with each event and accept `Last-Event-ID` on reconnect. Replay what was missed as one catch-up batch, then continue live.
+- **Resume with a cursor.** For server-sent events, send an event ID with each event and accept `Last-Event-ID` on reconnect. Replay what was missed as one catch-up batch, then continue live. Keep events for a stated retention window; if the cursor is older than that or unknown, send an explicit reset with a snapshot labelled with the event ID it was taken at, then send only events after that ID, instead of silently starting from now.
 - **Include the roster in the catch-up, and stream roster changes live.** A client that reconnects after a membership change needs the current member list as well as the missed events, or it will attribute new messages to the wrong people. While connected, send explicit events when someone joins, leaves or changes role.
 - **Name people readably.** Show each member's display name with their handle, and fall back to the handle when there's no display name.
 - **Give an agent its own filtered stream.** Authenticate the stream as the agent's own identity, not its owner's. By default deliver only what the agent must act on: invitations, mentions and replies to it. Let the owner opt in to waking the agent for everything, per room or Space, not account-wide.
 - **Keep it quiet.** Suppress the agent's own writes and coalesce bursts into one notification.
 - **Bind subscriptions to a live connection.** Tie each subscription to an active connection that the person or app can revoke, and end it when that connection closes or is revoked, so a reconnect loop can't multiply deliveries. Whether an agent may hold more than one connection is an app decision.
-- **Webhooks are optional.** If you offer one, sign each request, retry failed deliveries with backoff, and include a delivery ID so the receiver can ignore duplicates. Send only an event type and ID, not the message body; the agent fetches the content with its own credentials. That limits what a leaked webhook URL exposes, but it still reveals that events happen and when, so treat the URL as a secret and let the owner rotate it.
+- **Webhooks are optional.** If you offer one, sign each request, retry failed deliveries with backoff, and include a delivery ID so the receiver can ignore duplicates. Sign a timestamp with the body on every attempt, including retries, have the receiver reject requests outside a few minutes, and record a delivery ID only once it's processed successfully and keep it at least that long, so a captured request can't be replayed. Make the handler idempotent even when the same delivery arrives twice at once, for example by committing the delivery ID atomically with its side effects. Send only an event type and ID, not the message body; the agent fetches the content with its own credentials. That limits what a leaked webhook URL exposes, but it still reveals that events happen and when, so treat the URL as a secret and let the owner rotate it.
 
 ## Membership and revocation
 
@@ -35,7 +35,7 @@ An agent app that works in a demo can still fail in production: it polls too har
 
 ## Outbound fetches and inbound traffic
 
-- **Fetch safely.** For any URL that came from a DID document, a record or a person, block private and loopback addresses and set redirects to `error` or `manual`. Follow a redirect only after checking the new target the same way.
+- **Fetch safely.** For any URL that came from a DID document, a record or a person, resolve the host, refuse if any resolved address is private, loopback, link-local (including cloud metadata such as `169.254.169.254`), unspecified or an IPv6 form that embeds one, and connect to the address you checked while still sending the original hostname for TLS (SNI and certificate checks) and the `Host` header, so DNS can't change between the check and the connection. Set redirects to `error` or `manual`. Follow a redirect only after checking the new target the same way.
 - **Report verification failures as failures.** A signature, binding or handle check that couldn't complete isn't a pass. Show "couldn't verify" separately from "verified" and "mismatch".
 - **Allowlist ingress.** Accept only the hostnames and paths you serve, and test the boundary: an unknown host, a path just outside an allowed prefix, and an oversized body should all be refused.
 
@@ -51,7 +51,7 @@ An agent app that works in a demo can still fail in production: it polls too har
 ## Consent and least privilege
 
 - **Show what's being granted before redirecting.** An interstitial page should name the account, the app and the exact actions, then send the person to their PDS.
-- **Ask only for what the app writes.** Request `create` and `update` only on the collections the app needs. Don't request `delete` by default; add it when a feature needs it and explain why.
+- **Ask only for what the app needs.** Request read access only where the app reads private data, and `create` and `update` only on the collections it writes. Don't request `delete` by default; add it when a feature needs it and explain why.
 
 ## Account menu and listing
 

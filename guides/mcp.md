@@ -69,26 +69,26 @@ An MCP server's authorization server sends the sign-in code to a redirect URI. E
 - Accept a `redirect_uri` only if it uses `https`, or follows the loopback rule below.
 - Reject fragments, wildcards, userinfo (`user:pass@`), `javascript:`, `data:` and other schemes, and plain `http` to any non-loopback host.
 - Store each URI exactly as sent, with the `client_name` (truncated and stripped of control characters).
-- Rate limit `/register` per IP address and overall.
+- Rate limit `/register` per IP address and overall, and cap the request size, the number of `redirect_uris` (for example 10) and each URI's length (for example 2,000 characters).
 - Remove a registration once it has no live grant and is past a cleanup age (for example 90 days). Never remove a client that still has a live grant.
 
 ### Loopback (RFC 8252)
 
 - Accept `http://127.0.0.1` and `http://[::1]`. Prefer these IP literals to `localhost` (section 8.3).
 - When matching (section 7.3), ignore only the port, because a native app picks a free one at run time. Scheme, host, path and query must still match exactly.
-- Any port is allowed only on loopback, never elsewhere.
+- Port variance is allowed only on loopback. An `https` URI with an explicit port is fine, but it must match exactly, port included.
 
 ### Authorize and token
 
 - `/authorize` compares `redirect_uri` byte for byte with the client's registered list, applying only the loopback port rule. There's no normalising: a trailing slash, an extra query, a case change or a look-alike host is a different URI.
 - Require PKCE with `S256`.
 - `/token` requires the `redirect_uri` from the authorization request the code came from.
-- On the consent screen, show the client name and the redirect host, so the person can tell whether "Claude" really sends the code to `claude.ai`.
+- On the consent screen, show the client name and the redirect host. Under open DCR the name is whatever the client claimed, so label it as such and give the host the weight. The exact registered URI decides where the code goes; the host is the part a person can judge, so the server must still match the full URI exactly.
 
 ### Rejecting a URI safely
 
 - Never redirect to a URI that didn't match. Return a 400 error page or JSON instead.
-- Name the rejected URI so it can be debugged, but show only its scheme, host, port and path. Drop the query and fragment, which can carry codes or tokens. Strip control characters and bidi marks, truncate to about 200 characters, HTML-escape it, and log the same redacted form.
+- Name the rejected URI so it can be debugged; if it doesn't parse, say so without echoing it. Otherwise show only its scheme, host, port and path. Drop the query and fragment, which can carry codes or tokens. Strip control characters and bidi marks, truncate to about 200 characters, HTML-escape it, and log the same redacted form.
 
 ### Test fixtures
 

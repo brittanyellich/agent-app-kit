@@ -56,18 +56,18 @@ On a scheduled read that returns 401, attempt one silent renewal when the client
 
 ### Under a durable policy, issue a refresh credential or fail
 
-If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. If the server can't issue both, refuse the grant with an explicit OAuth error such as `invalid_client`, `unauthorized_client` or `temporarily_unavailable`, plus an `error_description` that names the reason. Never fall back silently to an access-only grant.
+If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. If the server can't issue both, refuse the grant with an explicit OAuth error and an `error_description` that names the reason. Use `temporarily_unavailable` or `server_error` for a server-side problem such as missing configuration. Use `unauthorized_client` only when this client isn't allowed the refresh grant. Never fall back silently to an access-only grant.
 
-Test each registration path you support, with a disposable account:
+Test each way a client can identify itself, and each redirect form, that you support, with a disposable account:
 
 - **DCR:** register, consent, exchange the code, and check that the response has a `refresh_token` and the expected `expires_in`.
 - **Client ID metadata documents (CIMD):** repeat with a client identified by its metadata URL.
-- **Loopback:** repeat with a `http://127.0.0.1:<port>` client.
+- **Loopback redirect:** repeat with a native client that uses a `http://127.0.0.1:<port>` redirect URI, through each identification path above that you support.
 - **Unsupported paths:** a registration type you don't support, or a missing server setting such as an absent signing key or refresh lifetime, must fail with an explicit error at registration or authorize. It must never issue an access-only token.
 
-**Check the client side after consent.** For example, OpenCode's log should show `mcp oauth authorization completed`, with `hasRefreshToken=true`. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
+**Check the client side after consent.** For example, OpenCode's log (observed December 2026; formats can change between versions) shows `mcp oauth authorization completed`, with `hasRefreshToken=true`. If your client doesn't log this, check its stored connection for a refresh credential without printing it. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
 
-**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent usually means no refresh credential was stored. Check the flag above. If a refresh credential was present, look for a failed rotation instead. The usual causes are:
+**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent points to renewal failing. First check whether a refresh credential was stored, using the flag above. If none was stored, the grant was access-only. If one was present, check whether the client attempted a refresh and how the server answered. Then look for a failed rotation. The usual causes are:
 
 - a rotated refresh token that wasn't saved;
 - a reused refresh token that revoked the grant;

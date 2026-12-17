@@ -31,6 +31,7 @@ The public reference app is [Tabhoard](https://tabhoard.at/). Ask an agent to sa
 | Check suggested patterns and open design questions | [Suggested patterns and open questions](guides/patterns.md) |
 | Find schemas, inspect live records, or choose a sync tool | [Find AT Protocol tools](guides/atproto-tools.md) |
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
+| Accept any agent client's redirect URI safely (open DCR) | [Accept the right redirect URIs](guides/mcp.md#accept-the-right-redirect-uris) |
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
 | Publish an app with a community app profile or distribute it privately | [Publish and connect](guides/discovery.md) |
 | Link an agent identity, connect a Space, or create a group | [Identity, Spaces, and groups](guides/crate-skills.md) |

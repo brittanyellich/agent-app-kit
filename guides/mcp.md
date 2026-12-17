@@ -60,6 +60,50 @@ A public read-only page can load public records without creating a session. For 
 
 If the person later chooses **Connect my agent**, authorize that MCP client separately for the MCP resource and show the account and permissions being granted. A returning browser session can identify the person during consent. Browser sign-in alone does not grant the connector access. Test signing out of the website, disconnecting one agent, and revoking upstream consent as three distinct events.
 
+## Accept the right redirect URIs
+
+An MCP server's authorization server sends the sign-in code to a redirect URI. Each AI app registers its own through dynamic client registration (DCR). Keep DCR open to any agent client, and make the checks below do the protecting. Don't keep a list of approved app hosts: it drifts, and it shuts out new agents.
+
+### Registration (DCR)
+
+- Accept a `redirect_uri` only if it uses `https`, or follows the loopback rule below.
+- Reject fragments, wildcards, userinfo (`user:pass@`), `javascript:`, `data:` and other schemes, and plain `http` to any non-loopback host.
+- Store each URI exactly as sent, with the `client_name` (truncated and stripped of control characters).
+- Rate limit `/register` per IP address and overall.
+- Remove a registration once it has no live grant and is past a cleanup age (for example 90 days). Never remove a client that still has a live grant.
+
+### Loopback (RFC 8252)
+
+- Accept `http://127.0.0.1` and `http://[::1]`. Prefer these IP literals to `localhost` (section 8.3).
+- When matching (section 7.3), ignore only the port, because a native app picks a free one at run time. Scheme, host, path and query must still match exactly.
+- Any port is allowed only on loopback, never elsewhere.
+
+### Authorize and token
+
+- `/authorize` compares `redirect_uri` byte for byte with the client's registered list, applying only the loopback port rule. There's no normalising: a trailing slash, an extra query, a case change or a look-alike host is a different URI.
+- Require PKCE with `S256`.
+- `/token` requires the `redirect_uri` from the authorization request the code came from.
+- On the consent screen, show the client name and the redirect host, so the person can tell whether "Claude" really sends the code to `claude.ai`.
+
+### Rejecting a URI safely
+
+- Never redirect to a URI that didn't match. Return a 400 error page or JSON instead.
+- Name the rejected URI so it can be debugged, but show only its scheme, host, port and path. Drop the query and fragment, which can carry codes or tokens. Strip control characters and bidi marks, truncate to about 200 characters, HTML-escape it, and log the same redacted form.
+
+### Test fixtures
+
+Use real app callbacks as test fixtures, not as an allowlist. Each one should register, match exactly, and reject near misses: a trailing slash, an extra query, a case change, a look-alike host and a fragment, with no redirect.
+
+| App | Redirect URI | Source (checked 2026-12-16) |
+| --- | --- | --- |
+| Claude | `https://claude.ai/api/mcp/auth_callback` | Claude's client metadata, `https://claude.ai/oauth/mcp-oauth-client-metadata`. No live trace yet. |
+| ChatGPT, server returns `iss` (RFC 9207), or an older published connection | `https://chatgpt.com/connector_platform_oauth_redirect` | [OpenAI plugins authentication guide](https://developers.openai.com/plugins/build/auth#redirect-url) |
+| ChatGPT, server without issuer identification | `https://chatgpt.com/connector/oauth/{callback_id}`, one URI per connection, shown on its management page | Same guide |
+| Muse (Meta) | `https://agent.meta.ai/api/hatch/oauth/callback` | Observed exactly in a sign-in error; no public doc found |
+| Local app | `http://127.0.0.1:<any port>/callback` | RFC 8252 |
+
+The two ChatGPT forms are separate registrations; match each exactly. The `{callback_id}` form is a single opaque path segment and is registered whole, never as a prefix. None of these has passed a live client sign-in against a hosted server yet; they are test fixtures only.
+
 ## Rehearse a reminder with known data
 
 Seed a disposable account with one pending action, one completed action, and one private item outside the grant. Compare the scopes advertised by discovery with the requested grant, inspect the authorized tool list, then call the reminder tool. Check the exact expected item, deadline, destination link, and absence of the other items. Repeat with an empty account. This distinguishes a genuinely quiet week from a connector that silently omits an entire kind of work.

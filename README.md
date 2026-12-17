@@ -1,5 +1,7 @@
 # Agent App Kit
 
+Canonical public repository: [github.com/brittanyellich/agent-app-kit](https://github.com/brittanyellich/agent-app-kit). Live site: [agentapps.at](https://agentapps.at/).
+
 > Read this kit and help me design my app. Ask me what you need to know before choosing where the data lives or whose identity writes it.
 
 ## Understand an agent app

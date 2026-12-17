@@ -56,7 +56,7 @@ On a scheduled read that returns 401, attempt one silent renewal when the client
 
 ### Under a durable policy, issue a refresh credential or fail
 
-If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. Check that the server can issue both at `/authorize`, before it issues a code. If it can't, redirect with an explicit error and an `error_description` that names the reason. Use `temporarily_unavailable` or `server_error` for a server-side problem such as missing configuration. Use `unauthorized_client` when this client isn't allowed the refresh grant. If refresh issuance still fails at `/token`, return an error response there, not an access-only token. Never fall back silently to an access-only grant.
+If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. Check that the server can issue both at `/authorize`, before it issues a code. If it can't, and the redirect URI has already matched exactly, redirect with an explicit error and an `error_description` that names the reason. If the URI hasn't matched, return the 400 described under [Rejecting a URI safely](#rejecting-a-uri-safely). Use `temporarily_unavailable` or `server_error` for a server-side problem such as missing configuration. If refresh issuance still fails at `/token`, return an error response there, not an access-only token. Never fall back silently to an access-only grant.
 
 Test each way a client can identify itself, and each redirect form, that you support, with a disposable account:
 
@@ -75,6 +75,18 @@ Test each way a client can identify itself, and each redirect form, that you sup
 - a revoke or disconnect by the person or the upstream issuer.
 
 Check these in your server's grant records by grant ID and timestamp, not by token value.
+
+### Tell the agent: renewal is automatic, reconnecting is the person's job
+
+Give your agent wording like this in the app guide or skill:
+
+> The MCP client renews access by itself. Don't request, read, store or paste tokens. If a call fails because the server needs sign-in again, retry it once. If it still fails, stop and give the person the reconnect command for this server, then wait. Never open or complete the consent page yourself, and never retry in a loop. Mention an upcoming expiry only when the server or client has reported it.
+
+**What a healthy connection looks like.** After consent, OpenCode logs `mcp oauth authorization completed` with `hasRefreshToken=true` and an `expiresIn` value (observed December 2026). Other clients may record the same facts differently. Check only these metadata fields: whether a refresh credential exists, and the access-token lifetime. Never check the credential values.
+
+**The reconnect command.** In OpenCode it's `opencode mcp auth <server>`, where `<server>` is the name in the client's configuration. If the client runs with its own home or profile, include it, for example `OPENCODE_HOME=~/.paseo/opencode-home opencode mcp auth <server>`. Substitute the actual home or profile and server name before handing it to the person.
+
+**Expiry.** The 30-day idle and 90-day absolute limits from [Choose OAuth session lifetimes](#choose-oauth-session-lifetimes) are policy targets. The upstream issuer can shorten them. An agent that uses the connection keeps renewing it within the absolute limit, so active use shouldn't need a prompt every month. State a date only when the server reports one.
 
 ### When the website needs a login
 

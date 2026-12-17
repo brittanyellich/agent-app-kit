@@ -102,7 +102,7 @@ test('initialize instructions follow the app\'s order', () => {
 })
 
 test('homepage block escapes every config value and has a labelled section', () => {
-  const html = forAgentsBlock({ ...ALL, purpose: HOSTILE, limits: HOSTILE, scopes: [{ name: HOSTILE, what: HOSTILE }], firstCall: { tool: HOSTILE, why: HOSTILE }, refresh: HOSTILE, errors: [{ status: 403, meaning: HOSTILE, action: HOSTILE }], docsUrl: 'https://notes.example/docs?a=1&b=2' })
+  const html = forAgentsBlock({ ...ALL, purpose: HOSTILE, limits: HOSTILE, scopes: [{ name: "x<script>alert(1)</script>", what: HOSTILE }], firstCall: { tool: HOSTILE, why: HOSTILE }, refresh: HOSTILE, errors: [{ status: 403, meaning: HOSTILE, action: HOSTILE }], docsUrl: 'https://notes.example/docs?a=1&b=2' })
   assert.ok(!html.includes('<script>') && !html.includes('<img'))
   assert.ok(html.includes('href="https://notes.example/docs?a=1&amp;b=2"'))
   assert.match(html, /<section class="for-agents" aria-labelledby="for-agents-title">/)

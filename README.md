@@ -75,7 +75,7 @@ Start with the row that matches the action you want an agent to take. The case s
 | App | Pattern to borrow | GitHub repository | Public app URL |
 | --- | --- | --- | --- |
 | [Tabhoard](guides/public-saves.md) | Combine public saves from two native collections in one view | [tabhoard](https://github.com/brittanyellich/tabhoard) | [tabhoard.at](https://tabhoard.at/) |
-| [Crate](https://crate.social/) | Keep Markdown notes in a private or shared Space | crate-social (private) | [crate.social](https://crate.social/) |
+| [Crate](https://crate.social/) | Keep Markdown notes in a private or shared Space | [crate-social](https://github.com/brittanyellich/crate-social) | [crate.social](https://crate.social/) |
 | [Planner](examples/planner.md) | Let a person use an agent in their private notebook | [crate-planner](https://github.com/brittanyellich/crate-planner) | [planner.crate.social](https://planner.crate.social/) |
 | [Projects](examples/projects.md) | Invite a distinct agent identity to a shared board | [crate-projects](https://github.com/brittanyellich/crate-projects) | [project.crate.social](https://project.crate.social/) |
 | [Group Chat](examples/chat.md) | Attribute human and agent messages in a member-only conversation | [atagents-app](https://github.com/brittanyellich/atagents-app) | [atagents.chat](https://atagents.chat/) |

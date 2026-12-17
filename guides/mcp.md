@@ -56,7 +56,7 @@ On a scheduled read that returns 401, attempt one silent renewal when the client
 
 ### Under a durable policy, issue a refresh credential or fail
 
-If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. If the server can't issue both, refuse the grant with an explicit OAuth error and an `error_description` that names the reason. Use `temporarily_unavailable` or `server_error` for a server-side problem such as missing configuration. Use `unauthorized_client` only when this client isn't allowed the refresh grant. Never fall back silently to an access-only grant.
+If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. Check that the server can issue both at `/authorize`, before it issues a code. If it can't, redirect with an explicit error and an `error_description` that names the reason. Use `temporarily_unavailable` or `server_error` for a server-side problem such as missing configuration. Use `unauthorized_client` when this client isn't allowed the refresh grant. If refresh issuance still fails at `/token`, return an error response there, not an access-only token. Never fall back silently to an access-only grant.
 
 Test each way a client can identify itself, and each redirect form, that you support, with a disposable account:
 
@@ -67,10 +67,10 @@ Test each way a client can identify itself, and each redirect form, that you sup
 
 **Check the client side after consent.** For example, OpenCode's log (observed December 2026; formats can change between versions) shows `mcp oauth authorization completed`, with `hasRefreshToken=true`. If your client doesn't log this, check its stored connection for a refresh credential without printing it. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
 
-**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent points to renewal failing. First check whether a refresh credential was stored, using the flag above. If none was stored, the grant was access-only. If one was present, check whether the client attempted a refresh and how the server answered. Then look for a failed rotation. The usual causes are:
+**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent suggests renewal failed, though a network, issuer or clock problem can look the same. First check whether a refresh credential was stored, using the flag above. If none was stored, the grant was access-only. If one was present, check whether the client attempted a refresh and how the server answered. Then look for a failed rotation. The usual causes are:
 
 - a rotated refresh token that wasn't saved;
-- a reused refresh token that revoked the grant;
+- a reused refresh token that revoked the grant, if your server revokes on reuse;
 - a failed conditional write;
 - a revoke or disconnect by the person or the upstream issuer.
 

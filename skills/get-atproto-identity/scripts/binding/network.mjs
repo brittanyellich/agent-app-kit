@@ -45,10 +45,23 @@ export async function publicFetch(input, init = {}) {
   ) {
     throw new Error("Public HTTPS hostnames are required");
   }
-  return globalThis.fetch(input, {
+  const response = await globalThis.fetch(input, {
     ...init,
     dispatcher,
     redirect: "error",
     signal: init.signal ?? AbortSignal.timeout(15_000),
   });
+  // Count decoded bytes even when Content-Length is absent or compressed.
+  if (!response.body) return response;
+  let size = 0;
+  const limited = response.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > 256 * 1024) throw new Error("Account response too large");
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+  return new Response(limited, response);
 }

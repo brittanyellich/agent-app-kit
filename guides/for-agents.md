@@ -32,7 +32,10 @@ The fixture app (Example Notes), its URL, scopes and limits are examples only. R
 | Errors | What each error status means **in your app** (below). | Agents retry by default; say how to do it safely. |
 | Docs (optional) | `docsUrl`, a page of agent docs. Omitted everywhere when null. | |
 
-## Rules to include word for word
+## Rules
+
+The re-read rule is always included. The unknown-query rule appears only when you set `ignoresUnknownQuery: true`, after testing that your server really does accept and ignore them. Add your own lines with `extraRules`.
+
 
 - **Re-read, never re-post.** After a timeout or unclear error, read the current state first. Never repeat a write: it may already have happened.
 - **Unknown query parameters are ignored.** Some clients add their own, such as OpenCode's `?codemode=false`. Your server must accept and ignore them; never fail or change behavior because of one. Match on the path, not the whole URL, and never put a client-added parameter into a resource or audience comparison.
@@ -74,6 +77,8 @@ Clients differ in which one they try first. Both return the same JSON, whose `re
 Pass `scope` to keep a scope hint in the challenge next to `resource_metadata`. Every reply has a short JSON body naming the metadata URL, for a model or person reading the raw reply, and `Cache-Control: no-store`. App-native refusals, such as a non-member, aren't OAuth errors: use your own error rows and status codes for them.
 
 Neither the header nor the body echoes the request, its token, or its query string.
+
+If your app already serves a 401, keep its `resource_metadata` URL exactly as it is. Clients that connected before have cached it, so change only how the URL is produced, never the URL itself.
 
 ## In the MCP server
 

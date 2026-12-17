@@ -7,7 +7,7 @@ import {
 } from './render.mjs'
 
 // The template's lifetimes are placeholders; tests fill them like an app would.
-const FIXTURE = { ...TEMPLATE, accessTokenLifetime: '1 hour', refresh: 'refresh tokens last 30 days without use; renewing resets it' }
+const FIXTURE = { ...TEMPLATE, accessTokenLifetime: '1 hour', refresh: 'refresh tokens last 30 days without use; renewing resets it', ignoresUnknownQuery: true }
 const ALL = { ...FIXTURE, limits: '60 tool calls a minute per connection', docsUrl: 'https://notes.example/docs/agents' }
 const SURFACES = [forAgentsBlock, llmsTxt, serverInstructions]
 const HOSTILE = '"><script>alert(1)</script><img src=x onerror=alert(1)>'
@@ -167,4 +167,15 @@ test('bad presented token: invalid_token 401, keeping scope and the metadata poi
   assert.doesNotMatch(JSON.parse(unauthorized(FIXTURE, { error: 'invalid_request' }).body).message, /Sign in/)
   for (const error of ['toString', '__proto__', 'not_member']) assert.throws(() => unauthorized(FIXTURE, { error }), TypeError)
   for (const scope of ['a"b', 'a\\b', 'a\nb', '', ' a']) assert.throws(() => unauthorized(FIXTURE, { error: 'insufficient_scope', scope }), TypeError)
+})
+
+test('the unknown-query rule appears only when the app says it is tested; extra rules are the app\'s own', () => {
+  for (const f of SURFACES) {
+    assert.ok(!f({ ...FIXTURE, ignoresUnknownQuery: false }).includes('codemode=false'), f.name)
+    assert.ok(f({ ...FIXTURE, ignoresUnknownQuery: false }).includes('never re-post'), f.name)
+    assert.ok(f({ ...FIXTURE, extraRules: ['Claim an item before working on it.'] }).includes('Claim an item before working on it.'), f.name)
+  }
+  assert.throws(() => llmsTxt({ ...FIXTURE, extraRules: [''] }), TypeError)
+  assert.throws(() => llmsTxt({ ...FIXTURE, extraRules: ['wait for Retry-After'] }), /only where the server sends it/)
+  assert.match(forAgentsBlock(FIXTURE), /<h3>Rules and errors<\/h3>\n  <ul class="for-agents-rules">/)
 })

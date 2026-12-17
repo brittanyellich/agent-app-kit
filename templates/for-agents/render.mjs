@@ -27,6 +27,10 @@ export const FIXTURE = {
   firstCall: { tool: 'whoami', why: 'confirms which account you are acting for and what you may do' },
   limits: null, // optional: say only limits the server actually enforces
   docsUrl: null, // optional page of agent docs
+  // Rules: the re-read rule always applies. Set ignoresUnknownQuery: true only once your server is
+  // tested to accept and ignore unknown query parameters; extraRules adds your own lines.
+  ignoresUnknownQuery: false,
+  extraRules: [],
   order: null, // optional order of the `initialize` instructions; null uses DEFAULT_ORDER
 }
 
@@ -93,6 +97,8 @@ export function assertConfigured(c) {
   if (r?.dcr === true) safeUrl(r.endpoint)
   else if (!(r?.dcr === false && typeof r.how === 'string' && r.how)) throw new TypeError('registration must be { dcr: true, endpoint } or { dcr: false, how }')
   checkErrors(c.errors ?? DEFAULT_ERRORS)
+  if (c.extraRules != null && (!Array.isArray(c.extraRules) || c.extraRules.some((r) => typeof r !== 'string' || !r))) throw new TypeError('extraRules must be non-empty strings')
+  checkErrors((c.extraRules ?? []).map((r) => ({ status: 400, meaning: r, action: 'x' })))
   if (c.order != null && (!Array.isArray(c.order) || c.order.some((k) => !DEFAULT_ORDER.includes(k)))) throw new TypeError(`order uses only: ${DEFAULT_ORDER.join(', ')}`)
   const left = JSON.stringify(c).match(/\{\{[A-Z_]+\}\}/g)
   if (left) throw new TypeError(`unset placeholders: ${[...new Set(left)].join(', ')}`)
@@ -158,10 +164,10 @@ export function unauthorized(c, { error, scope } = {}) {
   }
 }
 
-const RULES = [
-  'Re-read state before acting again. After a timeout or an unclear error, read first; never re-post a write, because it may already have happened.',
-  'Unknown query parameters on the MCP URL are ignored (for example a client-added `?codemode=false`), so they never change behavior or cause an error.',
-]
+export const REREAD_RULE = 'Re-read state before acting again. After a timeout or an unclear error, read first; never re-post a write, because it may already have happened.'
+export const UNKNOWN_QUERY_RULE = 'Unknown query parameters on the MCP URL are ignored (for example a client-added `?codemode=false`), so they never change behavior or cause an error.'
+
+const rules = (c) => [REREAD_RULE, ...(c.ignoresUnknownQuery === true ? [UNKNOWN_QUERY_RULE] : []), ...(c.extraRules ?? [])]
 
 const errorRows = (c) => (c.errors ?? DEFAULT_ERRORS).map((e) => `${e.status}${e.code ? ` \`${e.code}\`` : ''}: ${e.meaning}. ${e.action[0].toUpperCase()}${e.action.slice(1)}.`)
 
@@ -194,7 +200,7 @@ function sections(c) {
     },
     firstCall: { label: 'First call', text: `\`${c.firstCall.tool}\`: it ${c.firstCall.why}.` },
     limits: c.limits ? { label: 'Limits', text: `${c.limits}.` } : null,
-    rules: { label: 'Rules', lines: RULES },
+    rules: { label: 'Rules', lines: rules(c) },
     errors: { label: 'Errors', lines: errorRows(c) },
     docs: c.docsUrl ? { label: 'Docs', text: `\`${safeUrl(c.docsUrl)}\`` } : null,
   }
@@ -241,6 +247,7 @@ export function forAgentsBlock(c) {
   <dl>
 ${facts.map((x) => `    <dt>${esc(x.label)}</dt><dd>${html(x.text)}</dd>`).join('\n')}
   </dl>
+  <h3>Rules and errors</h3>
   <ul class="for-agents-rules">${[...s.rules.lines, ...s.errors.lines].map((r) => `<li>${html(r)}</li>`).join('')}</ul>
   <p>Machine-readable: <a href="/llms.txt">/llms.txt</a>${c.docsUrl ? ` · <a href="${esc(safeUrl(c.docsUrl))}">Agent docs</a>` : ''}</p>
 </section>`

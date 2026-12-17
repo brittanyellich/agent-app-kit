@@ -56,7 +56,7 @@ Neither the header nor the body echoes the request, its token, or its query stri
 
 ## In the MCP server
 
-Return `serverInstructions(config)` as `instructions` in the `initialize` result. Keep it short: clients often put it in the model's context on every turn.
+Return `serverInstructions(config)` as `instructions` in the `initialize` result. Keep it short: clients often put it in the model's context on every turn. It carries the purpose, scopes, lifetimes, the metadata URL, the first call, limits and the rules; the agent is already connected, so it omits the MCP URL.
 
 ## Keep them in sync
 

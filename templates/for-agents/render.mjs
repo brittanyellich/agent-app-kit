@@ -52,10 +52,10 @@ export function metadataPaths(c) {
 export function protectedResourceMetadata(c) {
   return {
     resource: mcpUrl(c),
-    authorization_servers: [c.authorizationServer],
+    authorization_servers: [safeUrl(c.authorizationServer)],
     scopes_supported: c.scopes.map((s) => s.name),
     bearer_methods_supported: ['header'],
-    resource_documentation: c.docsUrl,
+    resource_documentation: safeUrl(c.docsUrl),
   }
 }
 
@@ -98,6 +98,7 @@ const RULES = [
 export function serverInstructions(c) {
   return [
     `${c.name}: ${c.purpose}`,
+    `Scopes: ${c.scopes.map((s) => `${s.name} (${s.what})`).join(', ')}. Access tokens last ${c.accessTokenLifetime}; refresh ${c.refreshLifetime}. Sign-in details: ${new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href}.`,
     `Start with \`${c.firstCall.tool}\`: it ${c.firstCall.why}.`,
     `Limits: ${c.limits}.`,
     ...RULES,

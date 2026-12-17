@@ -16,6 +16,7 @@ test('every surface states the same MCP URL, first call and rules', () => {
     assert.ok(s.includes('notes:read') && s.includes('notes:write'))
     assert.ok(s.includes('1 hour') && s.includes('30 days'))
   }
+  assert.ok(ins.includes('notes:read') && ins.includes('1 hour') && ins.includes('/.well-known/oauth-protected-resource/mcp'))
   for (const s of [html, txt, ins]) {
     assert.ok(s.includes('whoami'))
     assert.match(s, /never re-post/)
@@ -45,6 +46,8 @@ test('non-https links and unknown bearer error codes are refused', () => {
     assert.throws(() => llmsTxt({ ...FIXTURE, docsUrl }), TypeError)
   }
   assert.throws(() => forAgentsBlock({ ...FIXTURE, origin: 'javascript:alert(1)//' }), TypeError)
+  assert.throws(() => protectedResourceMetadata({ ...FIXTURE, authorizationServer: 'javascript:x' }), TypeError)
+  assert.throws(() => protectedResourceMetadata({ ...FIXTURE, docsUrl: 'data:x' }), TypeError)
   assert.throws(() => unauthorized(FIXTURE, { error: 'x", scope="admin' }), TypeError)
   assert.match(unauthorized(FIXTURE, { error: 'insufficient_scope' }).headers['www-authenticate'], /error="insufficient_scope"/)
 })

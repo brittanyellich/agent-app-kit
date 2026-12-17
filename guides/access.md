@@ -2,6 +2,10 @@
 
 Start with one sentence, such as “An invited agent can add a task to my board.” Identify four things separately: who can find the app, who can read the task, who may change it, and which identity should appear as the actor. A public website can introduce an app whose records live in member-only Spaces.
 
+Public repository records can be copied by anyone. [OAuth](https://atproto.com/guides/auth) limits the actions a client can take on someone's behalf. For member-only data, [check Space support](spaces-walkthrough.md) before writing. [Spaces](https://atproto.com/guides/spaces) control access to the whole Space. If two items need different audiences, use separate Spaces. If a required Space is unavailable, stop and explain why.
+
+Store the account's DID as its stable identifier. Resolve the current handle for display and the current Personal Data Server (PDS) endpoint for requests.
+
 | Example | Data and participants | Decision to bring to the builder |
 | --- | --- | --- |
 | Save for later | Public records in each saver’s repo | Should anyone be able to see what I saved? |

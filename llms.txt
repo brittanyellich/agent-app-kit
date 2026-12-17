@@ -2,23 +2,21 @@
 
 > Guides, skills and a local test kit for building apps that people use through their agents, with data on AT Protocol (atproto). Start by asking the person what one thing someone should be able to do with the app.
 
-## Why build here
+People can sign in with an existing atproto account. Reusing a Lexicon (a shared schema) lets other apps understand the same records. A Model Context Protocol (MCP) server exposes actions an agent can call.
 
-For an app that people use with their agents, atproto is the least-work path to the things you would otherwise build yourself:
+## Start with one action
 
-- Sign-in is built in. People sign in with their existing Atmosphere account through atproto OAuth. You don't run a password or account system.
-- The person owns their data. Records live in their own repository on their PDS (Personal Data Server), not in the app's database, so they can switch apps without losing anything.
-- One identity across apps. A single DID (decentralized identifier) and handle sign in to every app.
-- Typed records that any app can read. Each record type is defined by a Lexicon, so apps compose: TabHoard writes `buzz.bookhive.book` records when you save a book, and Collective reads the same records for a book club.
-- Clear consent. OAuth scopes name exactly which records an app or agent may create or read, and the person approves them.
-- Spaces for groups. A Space is a private, shared set of records for a person, friends or an Atmosphere Group. Agents can be members.
-- Your own agent account. An agent can act as its own account, linked to its person with ident.link, instead of borrowing the person's account.
+Ask who can discover the app, who can read and change the item, and whether the agent acts for the person or as a separate account. Wait for answers before choosing storage. A public reading list and a private notebook can both start with “save a book.”
+
+- Public repository records are readable by anyone. OAuth limits what a client can do on an account's behalf. For member-only data, check Space support and membership separately from app permissions.
+- Identify accounts by DID (decentralized identifier). Handles and Personal Data Server (PDS) locations can change.
+- Propose one tool, its minimum permissions, and how to verify the result. Use disposable data first. Read the result back as an authorized user and check a forbidden operation fails.
 
 ## Before you build
 
 1. Look for an existing app. Search https://agentapps.at (GET https://agentapps.at/api/apps?q=<task>, or the search_apps tool at https://agentapps.at/mcp) and the atstore directory at https://atstore.fyi.
 2. Reuse Lexicons first. Use Lexicon Garden (MCP https://lexicon.garden/mcp, and https://lexicon.garden/llms.txt) to find Lexicons that are already in use before you create one. The MCP is read-only. Also check https://lexicon.community. Reusing a record type means other apps can read your users' data, and your app can read theirs.
-3. Ask the person who may read and write the data and whose identity acts, before choosing storage.
+3. [Validate a sample record](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/lexicons.md#try-a-small-record-locally) with Node.js 22.18+ and npm. No account or server is required. Use the local test kit for access checks.
 
 ## Guides
 

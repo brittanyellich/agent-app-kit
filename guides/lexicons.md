@@ -18,13 +18,16 @@ Suppose an app needs a short observation. Save this illustrative schema as `lexi
 {"$type":"org.example.observation","text":"The first seedling appeared today."}
 ```
 
-The [`@atproto/lex`](https://www.npmjs.com/package/@atproto/lex) tooling expects one file per NSID under `lexicons/`. In a scratch directory with Node.js 22.18 or newer and npm, generate the validators and run them:
+The [`@atproto/lex-builder`](https://www.npmjs.com/package/@atproto/lex-builder) CLI expects one file per NSID under `lexicons/`. In a scratch directory with Node.js 22.18 or newer and npm, generate the validators and run them:
 
 ```sh
 npm init -y
 npm pkg set type=module
-npm install @atproto/lex@0.8.3
-npx lex build --import-ext .ts --index-file
+npm pkg set overrides.minimatch=11.0.13
+npm install @atproto/lex-schema@0.4.1
+npm install --save-dev @atproto/lex-builder@0.1.25
+npm audit
+npx lex-builder build --lib @atproto/lex-schema --import-ext .ts --index-file
 cat > validate.ts <<'TS'
 import { readFileSync } from 'node:fs'
 import { org } from './src/lexicons/index.ts'
@@ -35,15 +38,17 @@ TS
 node validate.ts
 ```
 
-`lex build` writes TypeScript schemas to `src/lexicons/`. Node runs the `.ts` files directly, and `--import-ext .ts` makes the generated imports match. In a bundled or compiled app, keep the default `.js` extension. `$validate` throws a validation error when the record doesn't match. Use `$safeValidate` when you want a result object instead.
+The override selects a patched version of the builder’s transitive glob matcher. Keep it scoped to this scratch project.
 
-Remove `text` from the record and rerun. Expect validation to fail. For schemas that reference other Lexicons, fetch them with `npx lex install <nsid>` (it records versions in `lexicons.json`), then rerun `lex build`. To call XRPC methods or use Bluesky records from an app, use the `Client` from `@atproto/lex` with [`@bsky/sdk`](https://www.npmjs.com/package/@bsky/sdk) rather than `@atproto/api`.
+`lex-builder build` writes TypeScript schemas to `src/lexicons/`. Node runs the `.ts` files directly, and `--import-ext .ts` makes the generated imports match. In a bundled or compiled app, keep the default `.js` extension. `$validate` throws a validation error when the record doesn't match. Use `$safeValidate` when you want a result object instead.
+
+Remove `text` from the record and rerun. Expect validation to fail. For schemas that reference other Lexicons, place their definitions under `lexicons/` too, then rerun the builder. To call XRPC methods or use Bluesky records from an app, use the `Client` from `@atproto/lex` with [`@bsky/sdk`](https://www.npmjs.com/package/@bsky/sdk) rather than `@atproto/api`.
 
 ## Publish under your own authority
 
 1. Install [goat](https://github.com/bluesky-social/goat). In a clean project, run `goat lex new record org.example.observation`, substituting your actual NSID. Edit the generated schema under `lexicons/`, update the sample's `$type`, and rerun local validation with that schema.
 2. Choose the account that publishes schemas for the namespace. For the illustrative ID above, DNS TXT at `_lexicon.example.org` would contain `did=<schema publisher DID>`. For a nested namespace, reverse the entire prefix before the final name. Check the TXT answer with `dig +short TXT _lexicon.example.org` using your own domain.
 3. Review the schemas in the project and sign in as the schema publisher with `goat account login`. When ready to make them public, run `goat lex publish`. The schema record uses collection `com.atproto.lexicon.schema` and the full NSID as its record key. End-user observations belong in the observation collection in each writer's repo.
-4. From a fresh directory, run `goat lex pull org.example.observation` with the real ID. Compare the resolved ID and definitions with your source and validate the sample against the downloaded schema with `lex build`. When evolving a published schema, check existing records and readers before publishing an update.
+4. From a fresh directory, run `goat lex pull org.example.observation` with the real ID. Compare the resolved ID and definitions with your source and validate the sample against the downloaded schema with the builder above. Keep old records valid by making new fields optional. Use a new NSID for incompatible changes. See the [Lexicon style guide](https://atproto.com/guides/lexicon-style-guide).
 
 [Official publishing walkthrough](https://atproto.com/guides/publishing-lexicons) · [Lexicon specification](https://atproto.com/specs/lexicon)

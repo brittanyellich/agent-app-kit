@@ -66,7 +66,10 @@ export function assertConfigured(c) {
 const errorRows = (c) => (c.errors ?? DEFAULT_ERRORS).map((e) => `${e.status}: ${e.meaning}. ${e.action[0].toUpperCase()}${e.action.slice(1)}.`)
 
 export function mcpUrl(c) {
-  return safeUrl(new URL(c.mcpPath, c.origin).href)
+  if (typeof c.mcpPath !== 'string' || !c.mcpPath.startsWith('/') || c.mcpPath.startsWith('//')) throw new TypeError('mcpPath must be a path on origin')
+  const url = new URL(c.mcpPath, c.origin)
+  if (url.origin !== new URL(c.origin).origin) throw new TypeError('mcpPath must stay on origin')
+  return safeUrl(url.href)
 }
 
 // RFC 9728: root metadata, plus the path-suffixed form for a resource with a path. Serve both;
@@ -92,7 +95,7 @@ export function protectedResourceMetadata(c) {
 // 401 for a request without a valid token. The header is what clients follow; the body helps a
 // model or person reading the raw reply. Neither echoes the request.
 export function unauthorized(c, { error = 'invalid_token' } = {}) {
-  if (!(error in BEARER_STATUS)) throw new TypeError('unknown bearer error code')
+  if (!Object.hasOwn(BEARER_STATUS, error)) throw new TypeError('unknown bearer error code')
   const metadata = new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
   return {
     // insufficient_scope means signed in but not permitted: 403 (RFC 6750 3.1).

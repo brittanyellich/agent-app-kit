@@ -50,6 +50,8 @@ test('non-https links and unknown bearer error codes are refused', () => {
   assert.throws(() => forAgentsBlock({ ...FIXTURE, origin: 'javascript:alert(1)//' }), TypeError)
   assert.throws(() => protectedResourceMetadata({ ...FIXTURE, authorizationServer: 'javascript:x' }), TypeError)
   assert.throws(() => protectedResourceMetadata({ ...FIXTURE, docsUrl: 'data:x' }), TypeError)
+  for (const error of ['toString', 'constructor', '__proto__']) assert.throws(() => unauthorized(FIXTURE, { error }), TypeError)
+  for (const mcpPath of ['https://other.example/mcp', '//other.example/mcp', 'mcp']) assert.throws(() => llmsTxt({ ...FIXTURE, mcpPath }), TypeError)
   assert.throws(() => unauthorized(FIXTURE, { error: 'x", scope="admin' }), TypeError)
   const scope = unauthorized(FIXTURE, { error: 'insufficient_scope' })
   assert.equal(scope.status, 403)

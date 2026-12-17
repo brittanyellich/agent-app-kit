@@ -29,6 +29,8 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ESC[ch])
 
 // Links and advertised URLs must be https (or http on a loopback host for local testing).
 export function safeUrl(u) {
+  // The original string is returned, so refuse anything the parser would silently strip or encode.
+  if (typeof u !== 'string' || /[\s\x00-\x1f\x7f<>"'`]/.test(u)) throw new TypeError('URL has whitespace, control or markup characters')
   const url = new URL(u)
   const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new TypeError(`not an https URL: ${url.protocol}`)

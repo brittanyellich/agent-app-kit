@@ -2,7 +2,7 @@
 //   forAgentsBlock(c)        HTML block for the app's homepage
 //   llmsTxt(c)               /llms.txt
 //   serverInstructions(c)    the MCP `initialize` result's `instructions`
-//   protectedResourceMetadata(c), metadataPaths(c), unauthorized(c)
+//   protectedResourceMetadata(c), metadataPaths(c), unauthorized(c, opts)
 // Every value placed in HTML is escaped. Replace FIXTURE with your app's real values.
 
 export const FIXTURE = {
@@ -11,17 +11,23 @@ export const FIXTURE = {
   origin: 'https://notes.example',
   mcpPath: '/mcp',
   authorizationServer: 'https://notes.example',
+  // Dynamic Client Registration: { dcr: true, endpoint: <absolute URL> }, or
+  // { dcr: false, how: '<how a client gets a client ID>' } when DCR isn't enabled.
+  registration: { dcr: true, endpoint: 'https://notes.example/oauth/register' },
   scopes: [
     { name: 'notes:read', what: 'Read your notes' },
     { name: 'notes:write', what: 'Create and edit your notes' },
   ],
   // Placeholders: set your server's real policy. There is no universal lifetime.
   accessTokenLifetime: '{{ACCESS_TOKEN_LIFETIME}}',
-  refreshLifetime: '{{REFRESH_POLICY}}',
+  // How renewal works, in your words (rotation, idle or absolute deadline, whether use extends it).
+  // null when the server issues no refresh token: no renewal copy is shown.
+  refresh: '{{REFRESH_POLICY}}',
   errors: null, // null uses DEFAULT_ERRORS; set your own rows when a status means something else
   firstCall: { tool: 'whoami', why: 'confirms which account you are acting for and what you may do' },
-  limits: '60 tool calls a minute per connection; replies over 1 MiB are refused',
-  docsUrl: 'https://notes.example/docs/agents',
+  limits: null, // optional: say only limits the server actually enforces
+  docsUrl: null, // optional page of agent docs
+  order: null, // optional order of the `initialize` instructions; null uses DEFAULT_ORDER
 }
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
@@ -38,15 +44,6 @@ export function safeUrl(u) {
   return String(u) // validated, returned as written (an issuer must match exactly)
 }
 
-// RFC 6750 3.1 status for each bearer error code.
-const BEARER_STATUS = { invalid_request: 400, invalid_token: 401, insufficient_scope: 403 }
-
-const MESSAGES = {
-  invalid_request: (m) => `The request was malformed; fix it rather than signing in again. Details: ${m}.`,
-  invalid_token: (m) => `Sign in first. OAuth details are in the protected-resource metadata at ${m}.`,
-  insufficient_scope: (m) => `Signed in, but this needs more access than was granted. Scopes are listed in the protected-resource metadata at ${m}.`,
-}
-
 // RFC 8414 3.1: the well-known segment goes between the host and the issuer's path.
 export function authServerMetadataUrl(issuer) {
   const u = new URL(safeUrl(issuer))
@@ -54,35 +51,53 @@ export function authServerMetadataUrl(issuer) {
   return `${u.origin}/.well-known/oauth-authorization-server${u.pathname === '/' ? '' : u.pathname}`
 }
 
-// What each status means for agents. Per app: a 403 isn't always "signed in but not allowed".
+// What each status means for agents. Per app: replace any row whose meaning differs in your app.
+// The 429 row mentions `Retry-After` only when the server actually sends it (`retryAfter: true`).
 export const DEFAULT_ERRORS = [
-  { status: 401, meaning: 'not signed in, or the token expired', action: 'sign in or renew through OAuth; follow `resource_metadata` in the `WWW-Authenticate` header' },
+  { status: 401, meaning: 'not signed in, or the token is no longer valid', action: 'sign in or renew through OAuth; follow `resource_metadata` in the `WWW-Authenticate` header' },
   { status: 403, meaning: 'signed in but not allowed', action: 'asking again won\'t help' },
-  { status: 429, meaning: 'too many requests', action: 'wait for `Retry-After` before the next call' },
+  { status: 409, meaning: 'the state changed since you last read it', action: 're-read, then decide again; never resend the same write blindly' },
+  { status: 429, meaning: 'too many requests', action: 'slow down and try again later' },
 ]
+
+export const RATE_LIMIT_WITH_RETRY_AFTER = { status: 429, meaning: 'too many requests', action: 'wait as long as the `Retry-After` header says before the next call', retryAfter: true }
 
 // A worked example only, from one real app (TabHoard), showing app-specific rows and policy.
 export const TABHOARD_EXAMPLE = {
   accessTokenLifetime: '15 minutes',
-  refreshLifetime: 'rotating refresh tokens, 45 days absolute from sign-in; renewing never extends it',
+  refresh: 'rotating refresh tokens, 45 days absolute from sign-in; renewing never extends it',
   errors: [
     DEFAULT_ERRORS[0],
     { status: 403, meaning: 'a cross-origin browser request was refused', action: 'call from your MCP client or server, not a web page on another origin' },
-    DEFAULT_ERRORS[2],
+    DEFAULT_ERRORS[3],
   ],
 }
 
-// Refuses to render while a {{PLACEHOLDER}} is left in the config.
+// Sections of the `initialize` instructions, in the default order.
+export const DEFAULT_ORDER = ['purpose', 'firstCall', 'signin', 'scopes', 'lifetimes', 'limits', 'rules', 'errors', 'docs']
+
+function checkErrors(rows) {
+  for (const e of rows) {
+    if (!Number.isInteger(e.status) || e.status < 400 || e.status > 599) throw new TypeError('error row needs a 4xx or 5xx status')
+    if (e.code !== undefined && !/^[a-z][a-z0-9_]*$/.test(e.code)) throw new TypeError('error code must be snake_case')
+    if (/retry-after/i.test(`${e.meaning} ${e.action}`) && e.retryAfter !== true) throw new TypeError('mention Retry-After only where the server sends it (retryAfter: true)')
+  }
+}
+
+// Refuses to render while a {{PLACEHOLDER}} is left or a URL or option is unsafe.
 export function assertConfigured(c) {
   mcpUrl(c)
   authServerMetadataUrl(c.authorizationServer)
-  safeUrl(c.docsUrl)
+  if (c.docsUrl != null) safeUrl(c.docsUrl)
+  const r = c.registration
+  if (r?.dcr === true) safeUrl(r.endpoint)
+  else if (!(r?.dcr === false && typeof r.how === 'string' && r.how)) throw new TypeError('registration must be { dcr: true, endpoint } or { dcr: false, how }')
+  checkErrors(c.errors ?? DEFAULT_ERRORS)
+  if (c.order != null && (!Array.isArray(c.order) || c.order.some((k) => !DEFAULT_ORDER.includes(k)))) throw new TypeError(`order uses only: ${DEFAULT_ORDER.join(', ')}`)
   const left = JSON.stringify(c).match(/\{\{[A-Z_]+\}\}/g)
   if (left) throw new TypeError(`unset placeholders: ${[...new Set(left)].join(', ')}`)
   return c
 }
-
-const errorRows = (c) => (c.errors ?? DEFAULT_ERRORS).map((e) => `${e.status}: ${e.meaning}. ${e.action[0].toUpperCase()}${e.action.slice(1)}.`)
 
 export function mcpUrl(c) {
   if (typeof c.mcpPath !== 'string' || !c.mcpPath.startsWith('/') || c.mcpPath.startsWith('//') || /[?#]/.test(c.mcpPath)) throw new TypeError('mcpPath must be a path on origin')
@@ -101,6 +116,8 @@ export function metadataPaths(c) {
   }
 }
 
+const metadataUrl = (c) => new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
+
 export function protectedResourceMetadata(c) {
   assertConfigured(c)
   return {
@@ -108,38 +125,36 @@ export function protectedResourceMetadata(c) {
     authorization_servers: [safeUrl(c.authorizationServer)],
     scopes_supported: c.scopes.map((s) => s.name),
     bearer_methods_supported: ['header'],
-    resource_documentation: safeUrl(c.docsUrl),
+    ...(c.docsUrl ? { resource_documentation: safeUrl(c.docsUrl) } : {}),
   }
 }
 
-// 401 for a request without a valid token. The header is what clients follow; the body helps a
-// model or person reading the raw reply. Neither echoes the request.
-export function unauthorized(c, { error = 'invalid_token' } = {}) {
+// RFC 6750 3.1 status for each bearer error code.
+const BEARER_STATUS = { invalid_request: 400, invalid_token: 401, insufficient_scope: 403 }
+
+const MESSAGES = {
+  missing: (m) => `Sign in first. OAuth details are in the protected-resource metadata at ${m}.`,
+  invalid_request: (m) => `The request was malformed; fix it rather than signing in again. Details: ${m}.`,
+  invalid_token: (m) => `The token was not accepted; renew it or sign in again. OAuth details: ${m}.`,
+  insufficient_scope: (m) => `Signed in, but this needs more access than was granted. Scopes are listed in the protected-resource metadata at ${m}.`,
+}
+
+// The challenge for a request the MCP refuses on auth grounds. RFC 6750 3.1:
+//   no token presented   -> omit `error` (default): 401, `Bearer resource_metadata="…"`
+//   a presented token is bad -> error: 'invalid_token' (401); 'insufficient_scope' (403); 'invalid_request' (400)
+// `scope` (optional) keeps a scope hint in the challenge alongside `resource_metadata`.
+// The header is what clients follow; the body helps a model or person reading the raw reply.
+// Neither echoes the request. App-native refusals (not OAuth) are your own error rows, not this.
+export function unauthorized(c, { error, scope } = {}) {
   assertConfigured(c)
-  if (!Object.hasOwn(BEARER_STATUS, error)) throw new TypeError('unknown bearer error code')
-  const metadata = new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
+  if (error !== undefined && !Object.hasOwn(BEARER_STATUS, error)) throw new TypeError('unknown bearer error code')
+  if (scope !== undefined && !/^[\x21\x23-\x5B\x5D-\x7E]+( [\x21\x23-\x5B\x5D-\x7E]+)*$/.test(scope)) throw new TypeError('scope must be space-separated scope tokens')
+  const metadata = metadataUrl(c)
+  const params = [error && `error="${error}"`, scope && `scope="${scope}"`, `resource_metadata="${metadata}"`].filter(Boolean)
   return {
-    // insufficient_scope means signed in but not permitted: 403 (RFC 6750 3.1).
-    status: BEARER_STATUS[error],
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'no-store',
-      'www-authenticate': `Bearer error="${error}", resource_metadata="${metadata}"`,
-    },
-    body: JSON.stringify({
-      error,
-      message: MESSAGES[error](metadata),
-      resource_metadata: metadata,
-    }),
-  }
-}
-
-function facts(c) {
-  const p = metadataPaths(c)
-  return {
-    mcp: mcpUrl(c),
-    metaRoot: new URL(p.root, c.origin).href,
-    metaPath: p.path ? new URL(p.path, c.origin).href : null,
+    status: error ? BEARER_STATUS[error] : 401,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'www-authenticate': `Bearer ${params.join(', ')}` },
+    body: JSON.stringify({ ...(error ? { error } : {}), message: MESSAGES[error ?? 'missing'](metadata), resource_metadata: metadata }),
   }
 }
 
@@ -148,63 +163,85 @@ const RULES = [
   'Unknown query parameters on the MCP URL are ignored (for example a client-added `?codemode=false`), so they never change behavior or cause an error.',
 ]
 
+const errorRows = (c) => (c.errors ?? DEFAULT_ERRORS).map((e) => `${e.status}${e.code ? ` \`${e.code}\`` : ''}: ${e.meaning}. ${e.action[0].toUpperCase()}${e.action.slice(1)}.`)
+
+// One model, three renderings. Each section is { label, text } or a list of lines; absent options
+// leave their section out.
+function sections(c) {
+  const p = metadataPaths(c)
+  const metaRoot = new URL(p.root, c.origin).href
+  const metaPath = p.path ? new URL(p.path, c.origin).href : null
+  const r = c.registration
+  return {
+    purpose: { label: 'Purpose', text: c.purpose },
+    mcp: { label: 'MCP server', text: `\`${mcpUrl(c)}\` (Streamable HTTP)` },
+    signin: {
+      label: 'Sign-in',
+      text: [
+        `OAuth 2.1 with PKCE (S256). Authorization server \`${safeUrl(c.authorizationServer)}\`, metadata \`${authServerMetadataUrl(c.authorizationServer)}\`.`,
+        r.dcr
+          ? `Register your client with Dynamic Client Registration at \`${safeUrl(r.endpoint)}\`. If a stored client ID is refused (\`invalid_client\`), register again, then sign in again.`
+          : `Client registration: ${r.how}`,
+        `Protected-resource metadata: \`${metaRoot}\`${metaPath ? ` and \`${metaPath}\`` : ''}.`,
+      ].join(' '),
+    },
+    scopes: { label: 'Scopes', text: `${c.scopes.map((s) => `\`${s.name}\` (${s.what})`).join(', ')}. Ask only for what the task needs.` },
+    lifetimes: {
+      label: 'Lifetimes',
+      text: c.refresh == null
+        ? `Access tokens last ${c.accessTokenLifetime}. No refresh token is issued; sign in again when it expires.`
+        : `Access tokens last ${c.accessTokenLifetime}. Renewal: ${c.refresh}.`,
+    },
+    firstCall: { label: 'First call', text: `\`${c.firstCall.tool}\`: it ${c.firstCall.why}.` },
+    limits: c.limits ? { label: 'Limits', text: `${c.limits}.` } : null,
+    rules: { label: 'Rules', lines: RULES },
+    errors: { label: 'Errors', lines: errorRows(c) },
+    docs: c.docsUrl ? { label: 'Docs', text: `\`${safeUrl(c.docsUrl)}\`` } : null,
+  }
+}
+
+const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ')
+
 export function serverInstructions(c) {
   assertConfigured(c)
-  return [
-    `${c.name}: ${c.purpose}`,
-    `Scopes: ${c.scopes.map((s) => `${s.name} (${s.what})`).join(', ')}. Access tokens last ${c.accessTokenLifetime}; refresh ${c.refreshLifetime}. Sign-in details: ${new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href}.`,
-    `Start with \`${c.firstCall.tool}\`: it ${c.firstCall.why}.`,
-    `Limits: ${c.limits}.`,
-    ...RULES,
-    ...errorRows(c),
-  ].join('\n')
+  const s = sections(c)
+  return (c.order ?? DEFAULT_ORDER)
+    .map((k) => s[k])
+    .filter(Boolean)
+    .map((x) => (x.lines ? x.lines.map(oneLine).join('\n') : `${x.label}: ${oneLine(x.text)}`))
+    .join('\n')
 }
 
 export function llmsTxt(c) {
   assertConfigured(c)
-  const f = facts(c)
-  const md = (s) => String(s).replace(/[\r\n]+/g, ' ')
-  return `# ${md(c.name)}
+  const s = sections(c)
+  const facts = ['mcp', 'signin', 'scopes', 'lifetimes', 'firstCall', 'limits'].map((k) => s[k]).filter(Boolean)
+  return `# ${oneLine(c.name)}
 
-> ${md(c.purpose)}
+> ${oneLine(c.purpose)}
 
 ## For agents
 
-- MCP server (Streamable HTTP): ${f.mcp}
-- Sign-in: OAuth 2.1 with PKCE (S256). Register your client with Dynamic Client Registration at the authorization server (${safeUrl(c.authorizationServer)}); its metadata is at ${authServerMetadataUrl(c.authorizationServer)}.
-- Protected-resource metadata: ${f.metaRoot}${f.metaPath ? ` and ${f.metaPath}` : ''}
-- Scopes: ${c.scopes.map((s) => `\`${md(s.name)}\` (${md(s.what)})`).join(', ')}. Ask only for what the task needs.
-- Lifetimes: access tokens ${md(c.accessTokenLifetime)}; refresh ${md(c.refreshLifetime)}.
-- First call: \`${md(c.firstCall.tool)}\`, which ${md(c.firstCall.why)}.
-- Limits: ${md(c.limits)}.
+${facts.map((x) => `- ${x.label}: ${oneLine(x.text)}`).join('\n')}
 
 ## Rules
 
-${[...RULES, ...errorRows(c)].map((r) => `- ${md(r)}`).join('\n')}
-
-## More
-
-- [Agent docs](${safeUrl(c.docsUrl)})
-`
+${[...s.rules.lines, ...s.errors.lines].map((r) => `- ${oneLine(r)}`).join('\n')}
+${c.docsUrl ? `\n## More\n\n- [Agent docs](<${safeUrl(c.docsUrl)}>)\n` : ''}`
 }
 
 export function forAgentsBlock(c) {
   assertConfigured(c)
-  const f = facts(c)
-  const code = (s) => `<code>${esc(s)}</code>`
-  const rule = (r) => esc(r).replace(/`([^`]+)`/g, '<code>$1</code>')
+  const s = sections(c)
+  const html = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>')
+  const facts = ['mcp', 'signin', 'scopes', 'lifetimes', 'firstCall', 'limits'].map((k) => s[k]).filter(Boolean)
   return `<section class="for-agents" aria-labelledby="for-agents-title">
   <h2 id="for-agents-title">For agents</h2>
   <p>${esc(c.purpose)}</p>
   <dl>
-    <dt>MCP server</dt><dd>${code(f.mcp)}</dd>
-    <dt>Sign-in</dt><dd>OAuth 2.1 with PKCE (S256) and Dynamic Client Registration. Metadata: ${code(f.metaRoot)}${f.metaPath ? ` and ${code(f.metaPath)}` : ''}</dd>
-    <dt>Scopes</dt><dd><ul>${c.scopes.map((s) => `<li>${code(s.name)}: ${esc(s.what)}</li>`).join('')}</ul></dd>
-    <dt>Lifetimes</dt><dd>Access tokens ${esc(c.accessTokenLifetime)}; refresh ${esc(c.refreshLifetime)}.</dd>
-    <dt>First call</dt><dd>${code(c.firstCall.tool)}: ${esc(c.firstCall.why)}.</dd>
-    <dt>Limits</dt><dd>${esc(c.limits)}.</dd>
+${facts.map((x) => `    <dt>${esc(x.label)}</dt><dd>${html(x.text)}</dd>`).join('\n')}
   </dl>
-  <ul class="for-agents-rules">${[...RULES, ...errorRows(c)].map((r) => `<li>${rule(r)}</li>`).join('')}</ul>
-  <p>Machine-readable: <a href="/llms.txt">/llms.txt</a> · <a href="${esc(safeUrl(c.docsUrl))}">Agent docs</a></p>
+  <ul class="for-agents-rules">${[...s.rules.lines, ...s.errors.lines].map((r) => `<li>${html(r)}</li>`).join('')}</ul>
+  <p>Machine-readable: <a href="/llms.txt">/llms.txt</a>${c.docsUrl ? ` · <a href="${esc(safeUrl(c.docsUrl))}">Agent docs</a>` : ''}</p>
 </section>`
 }

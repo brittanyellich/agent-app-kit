@@ -24,11 +24,13 @@ The fixture app (Example Notes), its URL, scopes and limits are examples only. R
 | --- | --- | --- |
 | Purpose | One or two sentences: what the app does and whose data it holds. | Lets an agent decide whether this is the right app before signing in. |
 | MCP URL | The full URL, for example `https://notes.example/mcp`. | The one thing a person pastes into their client. |
-| Sign-in | OAuth 2.1, PKCE S256, Dynamic Client Registration (DCR), and where the metadata is. | Clients register themselves; nobody needs a client ID from you. See [Connect through MCP](mcp.md) for DCR redirect URI rules. |
+| Sign-in | OAuth 2.1, PKCE S256, where the metadata is, and how a client gets a client ID. | With `registration: { dcr: true, endpoint }` the copy names the absolute registration endpoint and says to register again if a stored client ID is refused (`invalid_client`). With `{ dcr: false, how }` it never mentions DCR and uses your text instead. See [Connect through MCP](mcp.md) for DCR redirect URI rules. |
 | Scopes | Each scope with a plain description. | So an agent asks only for what the task needs. |
-| Lifetimes | Access token lifetime, and refresh lifetime and whether use extends it. | So a scheduled agent knows whether it can run unattended. |
+| Lifetimes | Access token lifetime, and how renewal works in your words: rotation, idle or absolute deadline, and whether use extends it. Set `refresh: null` if you issue no refresh token; the renewal copy then disappears. | So a scheduled agent knows whether it can run unattended. Deadline semantics differ by app (Planner: a fixed deadline 30 days from issuance; TabHoard: 45 days absolute, never extended). |
 | First call | One read-only tool, such as `whoami`, and what it confirms. | Confirms the account and permissions before anything changes. |
-| Limits and errors | Rate limits, size limits, the rules below, and what each error status means **in your app**. | Agents retry by default; say how to do it safely. |
+| Limits (optional) | Only limits the server actually enforces. Leave `limits: null` to omit them. | Invented limits make agents slow down for nothing. |
+| Errors | What each error status means **in your app** (below). | Agents retry by default; say how to do it safely. |
+| Docs (optional) | `docsUrl`, a page of agent docs. Omitted everywhere when null. | |
 
 ## Rules to include word for word
 
@@ -37,13 +39,15 @@ The fixture app (Example Notes), its URL, scopes and limits are examples only. R
 
 ## Error rows are per app
 
-`DEFAULT_ERRORS` says 401 means sign in, 403 means signed in but not allowed, and 429 means wait for `Retry-After`. If a status means something else in your app, set `errors` to your own rows. For example, TabHoard answers 403 to a cross-origin browser request, which says nothing about the agent's access:
+`DEFAULT_ERRORS` says 401 means sign in, 403 means signed in but not allowed, 409 means re-read and decide again, and 429 means slow down. If a status means something else in your app, set `errors` to your own rows. A row can carry an app-native `code` (snake_case), such as Projects' `403 not_member`; that is your app's error, not an OAuth `insufficient_scope`.
+
+Mention `Retry-After` only if your server sends it: use `RATE_LIMIT_WITH_RETRY_AFTER` for the 429 row. The template refuses a row that mentions `Retry-After` without `retryAfter: true`. For example, TabHoard answers 403 to a cross-origin browser request, which says nothing about the agent's access:
 
 ```js
 errors: [
   DEFAULT_ERRORS[0],
   { status: 403, meaning: 'a cross-origin browser request was refused', action: 'call from your MCP client or server, not a web page on another origin' },
-  DEFAULT_ERRORS[2],
+  DEFAULT_ERRORS[3],
 ]
 ```
 
@@ -58,17 +62,22 @@ Serve protected-resource metadata ([RFC 9728](https://www.rfc-editor.org/rfc/rfc
 
 Clients differ in which one they try first. Both return the same JSON, whose `resource` is the exact MCP URL.
 
-A request to the MCP without a valid token gets a 401 with:
+`unauthorized(config, { error, scope })` builds the challenge, following RFC 6750 3.1:
 
-- `WWW-Authenticate: Bearer error="invalid_token", resource_metadata="<metadata URL>"`, which clients follow;
-- a short JSON body naming the same URL, for a model or person reading the raw reply;
-- `Cache-Control: no-store`.
+| Case | Call | Reply |
+| --- | --- | --- |
+| No token presented | `unauthorized(c)` | 401, `WWW-Authenticate: Bearer resource_metadata="<metadata URL>"` (no `error`) |
+| A presented token is invalid or expired | `{ error: 'invalid_token' }` | 401, `Bearer error="invalid_token", resource_metadata="…"` |
+| Valid token, missing scope | `{ error: 'insufficient_scope', scope: 'notes:write' }` | 403 |
+| Malformed request | `{ error: 'invalid_request' }` | 400 |
+
+Pass `scope` to keep a scope hint in the challenge next to `resource_metadata`. Every reply has a short JSON body naming the metadata URL, for a model or person reading the raw reply, and `Cache-Control: no-store`. App-native refusals, such as a non-member, aren't OAuth errors: use your own error rows and status codes for them.
 
 Neither the header nor the body echoes the request, its token, or its query string.
 
 ## In the MCP server
 
-Return `serverInstructions(config)` as `instructions` in the `initialize` result. Keep it short: clients often put it in the model's context on every turn. It carries the purpose, scopes, lifetimes, the metadata URL, the first call, limits and the rules; the agent is already connected, so it omits the MCP URL.
+Return `serverInstructions(config)` as `instructions` in the `initialize` result. Keep it short: clients often put it in the model's context on every turn. It carries the purpose, first call, sign-in, scopes, lifetimes, limits, rules, error rows and docs; the agent is already connected, so it omits the MCP URL. Set `order` (any subset of `DEFAULT_ORDER`) to put what matters most in your app first, or to leave sections out.
 
 ## Keep them in sync
 

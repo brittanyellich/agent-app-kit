@@ -25,8 +25,18 @@ export const FIXTURE = {
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 export const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ESC[ch])
 
+// Links and advertised URLs must be https (or http on a loopback host for local testing).
+export function safeUrl(u) {
+  const url = new URL(u)
+  const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new TypeError(`not an https URL: ${url.protocol}`)
+  return url.href
+}
+
+const BEARER_ERRORS = new Set(['invalid_request', 'invalid_token', 'insufficient_scope'])
+
 export function mcpUrl(c) {
-  return new URL(c.mcpPath, c.origin).href
+  return safeUrl(new URL(c.mcpPath, c.origin).href)
 }
 
 // RFC 9728: root metadata, plus the path-suffixed form for a resource with a path. Serve both;
@@ -52,6 +62,7 @@ export function protectedResourceMetadata(c) {
 // 401 for a request without a valid token. The header is what clients follow; the body helps a
 // model or person reading the raw reply. Neither echoes the request.
 export function unauthorized(c, { error = 'invalid_token' } = {}) {
+  if (!BEARER_ERRORS.has(error)) throw new TypeError('unknown bearer error code')
   const metadata = new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
   return {
     status: 401,
@@ -116,7 +127,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 ## More
 
-- [Agent docs](${md(c.docsUrl)})
+- [Agent docs](${safeUrl(c.docsUrl)})
 `
 }
 
@@ -136,6 +147,6 @@ export function forAgentsBlock(c) {
     <dt>Limits</dt><dd>${esc(c.limits)}.</dd>
   </dl>
   <ul class="for-agents-rules">${RULES.map((r) => `<li>${rule(r)}</li>`).join('')}</ul>
-  <p>Machine-readable: <a href="/llms.txt">/llms.txt</a> · <a href="${esc(c.docsUrl)}">Agent docs</a></p>
+  <p>Machine-readable: <a href="/llms.txt">/llms.txt</a> · <a href="${esc(safeUrl(c.docsUrl))}">Agent docs</a></p>
 </section>`
 }

@@ -33,10 +33,20 @@ test('llms.txt has the expected sections', () => {
 })
 
 test('homepage block escapes every config value and has a labelled section', () => {
-  const html = forAgentsBlock({ ...FIXTURE, purpose: HOSTILE, limits: HOSTILE, scopes: [{ name: HOSTILE, what: HOSTILE }], firstCall: { tool: HOSTILE, why: HOSTILE }, docsUrl: HOSTILE })
+  const html = forAgentsBlock({ ...FIXTURE, purpose: HOSTILE, limits: HOSTILE, scopes: [{ name: HOSTILE, what: HOSTILE }], firstCall: { tool: HOSTILE, why: HOSTILE }, docsUrl: 'https://notes.example/a?b="><script>' })
   assert.ok(!html.includes('<script>') && !html.includes('<img'))
   assert.match(html, /<section class="for-agents" aria-labelledby="for-agents-title">/)
   assert.match(html, /<h2 id="for-agents-title">For agents<\/h2>/)
+})
+
+test('non-https links and unknown bearer error codes are refused', () => {
+  for (const docsUrl of ['javascript:alert(1)', 'data:text/html,x', 'http://notes.example/docs']) {
+    assert.throws(() => forAgentsBlock({ ...FIXTURE, docsUrl }), TypeError)
+    assert.throws(() => llmsTxt({ ...FIXTURE, docsUrl }), TypeError)
+  }
+  assert.throws(() => forAgentsBlock({ ...FIXTURE, origin: 'javascript:alert(1)//' }), TypeError)
+  assert.throws(() => unauthorized(FIXTURE, { error: 'x", scope="admin' }), TypeError)
+  assert.match(unauthorized(FIXTURE, { error: 'insufficient_scope' }).headers['www-authenticate'], /error="insufficient_scope"/)
 })
 
 test('llms.txt keeps each config value on its own line', () => {

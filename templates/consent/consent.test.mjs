@@ -119,6 +119,7 @@ test('wrong CSRF, browser or issuer fails closed with no redirect and no grant',
   for (const [cookie, f] of [
     [it.browser, form({ interaction: it.id, csrf: 'nope', decision: 'allow' })],
     [it.browser, form({ interaction: it.id, decision: 'allow' })],
+    [it.browser, form({ interaction: it.id, csrf: 'é'.repeat(it.csrf.length), decision: 'allow' })],
     ['other', form({ interaction: it.id, csrf: it.csrf, decision: 'allow' })],
     [undefined, form({ interaction: it.id, csrf: it.csrf, decision: 'allow' })],
     [it.browser, form({ interaction: 'unknown', csrf: it.csrf, decision: 'allow' })],

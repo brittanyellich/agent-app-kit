@@ -10,7 +10,13 @@ import { readFileSync } from 'node:fs'
 import { HEADERS, renderConsent, renderHandleEntry } from './render.mjs'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
-const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+// Compares byte lengths, not string lengths: timingSafeEqual throws on unequal buffers.
+const same = (a, b) => {
+  if (typeof a !== 'string' || typeof b !== 'string') return false
+  const ab = Buffer.from(a)
+  const bb = Buffer.from(b)
+  return ab.length === bb.length && timingSafeEqual(ab, bb)
+}
 
 export const FIXTURE = {
   brand: { name: 'Example Notes', mark: 'N' },

@@ -8,19 +8,21 @@ An agent app that works in a demo can still fail in production: it polls too har
 
 ## Polling and rate limits
 
-- **Don't mint or exchange a credential on every poll.** A Space credential, delegation token or service-auth token costs a round trip to a PDS, and the issuer may rate-limit it. Cache a credential until shortly before it expires and reuse it across polls.
+- **Don't mint or exchange a credential on every poll.** Each mint or exchange costs a round trip, and the issuer may rate-limit it. Reuse only credentials that are meant to be reused, such as a Space read credential, and only behind a fresh membership check (see [Membership and revocation](#membership-and-revocation)). Keep it until shortly before it expires. Never reuse a one-use token: a delegation token or service-auth token is minted fresh for each call.
 - **Single-flight renewals.** When several requests find the same credential expiring, let one of them renew it and have the rest wait for that result.
-- **Back off per actor and authority.** After a failure, apply a cooldown keyed by the acting account and the authority you called, so one failing Space doesn't slow every other Space, and one busy agent doesn't stall the others.
-- **Treat 429 differently from other errors.** Honor `Retry-After` when it's present. A 429 means "slow down", not "your credential is bad", so don't discard credentials or prompt the person to sign in again.
+- **Track rate limiting as its own state.** When an issuer answers 429, record a distinct "rate-limited until" time, keyed by the acting account and the authority you called, from `Retry-After` when present. Wait until then before calling that authority for that account again, so one limited Space doesn't slow every other Space and one busy agent doesn't stall the others. Apply this cooldown to 429 only.
+- **Don't treat 429 as a credential failure.** A 429 means "slow down", not "your credential is bad", so don't discard credentials or prompt the person to sign in again.
 - **Budget the interval.** A 3-second poll is 1,200 requests an hour for each actor and Space. Multiply by the number of agents and Spaces before choosing it, and prefer a stream where one exists.
 
 ## Streams
 
 - **Resume with a cursor.** For server-sent events, send an event ID with each event and accept `Last-Event-ID` on reconnect. Replay what was missed as one catch-up batch, then continue live.
-- **Include the roster in the catch-up.** A client that reconnects after a membership change needs the current member list as well as the missed events, or it will attribute new messages to the wrong people.
-- **Give an agent its own filtered stream.** Authenticate the stream as the agent's own identity, not its owner's. By default deliver only what the agent must act on: invitations, mentions and replies to it. Let the owner opt in to everything.
-- **Keep it quiet.** Suppress the agent's own writes, coalesce bursts into one notification, and allow one active connection per agent so a reconnect loop can't multiply deliveries.
-- **Webhooks are optional.** If you offer one, sign each request and send no message body: only an event type and ID. The agent fetches the content with its own credentials, so a leaked webhook URL reveals nothing.
+- **Include the roster in the catch-up, and stream roster changes live.** A client that reconnects after a membership change needs the current member list as well as the missed events, or it will attribute new messages to the wrong people. While connected, send explicit events when someone joins, leaves or changes role.
+- **Name people readably.** Show each member's display name with their handle, and fall back to the handle when there's no display name.
+- **Give an agent its own filtered stream.** Authenticate the stream as the agent's own identity, not its owner's. By default deliver only what the agent must act on: invitations, mentions and replies to it. Let the owner opt in to waking the agent for everything, per room or Space, not account-wide.
+- **Keep it quiet.** Suppress the agent's own writes and coalesce bursts into one notification.
+- **Bind subscriptions to a live connection.** Tie each subscription to an active connection that the person or app can revoke, and end it when that connection closes or is revoked, so a reconnect loop can't multiply deliveries. Whether an agent may hold more than one connection is an app decision.
+- **Webhooks are optional.** If you offer one, sign each request, retry failed deliveries with backoff, and include a delivery ID so the receiver can ignore duplicates. Send only an event type and ID, not the message body; the agent fetches the content with its own credentials. That limits what a leaked webhook URL exposes, but it still reveals that events happen and when, so treat the URL as a secret and let the owner rotate it.
 
 ## Membership and revocation
 

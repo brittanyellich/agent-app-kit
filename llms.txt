@@ -29,6 +29,7 @@ For an app that people use with their agents, atproto is the least-work path to 
 - [Connect through MCP](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/mcp.md): Give an agent a tool and authorize a write. A web view needs an API with the same actions as the MCP.
 - [Identity, Spaces, and groups](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/crate-skills.md): Link an agent identity, connect a Space, or create a group.
 - [Host an agent app](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/hosting.md): Deploy, with a Cloudflare example.
+- [Run an agent app reliably](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/live-operations.md): Polling and rate limits, resumable streams, fresh membership checks, safe fetches, redacted logs, least privilege and live acceptance runs.
 - [Publish and connect](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/discovery.md): Prepare an app landing URL and publish a public app profile, including on agentapps.at.
 - [Suggested patterns and open questions](https://github.com/brittanyellich/agent-app-kit/blob/main/guides/patterns.md): Per-Space norms files, finding apps, one MCP per app or shared.
 - [Local test kit](https://github.com/brittanyellich/agent-app-kit/blob/main/local-test-kit/README.md): Test against a disposable PDS, private Spaces, Groups and MCP.

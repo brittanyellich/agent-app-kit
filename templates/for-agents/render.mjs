@@ -30,7 +30,7 @@ export function safeUrl(u) {
   const url = new URL(u)
   const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new TypeError(`not an https URL: ${url.protocol}`)
-  return url.href
+  return String(u) // validated, returned as written (an issuer must match exactly)
 }
 
 const BEARER_ERRORS = new Set(['invalid_request', 'invalid_token', 'insufficient_scope'])
@@ -65,7 +65,8 @@ export function unauthorized(c, { error = 'invalid_token' } = {}) {
   if (!BEARER_ERRORS.has(error)) throw new TypeError('unknown bearer error code')
   const metadata = new URL(metadataPaths(c).path ?? metadataPaths(c).root, c.origin).href
   return {
-    status: 401,
+    // insufficient_scope means signed in but not permitted: 403 (RFC 6750 3.1).
+    status: error === 'insufficient_scope' ? 403 : 401,
     headers: {
       'content-type': 'application/json',
       'cache-control': 'no-store',
@@ -73,7 +74,7 @@ export function unauthorized(c, { error = 'invalid_token' } = {}) {
     },
     body: JSON.stringify({
       error,
-      message: `Sign in first. OAuth details are in the protected-resource metadata at ${metadata}.`,
+      message: error === 'insufficient_scope' ? `Signed in, but this needs more access than was granted. Scopes are listed in the protected-resource metadata at ${metadata}.` : `Sign in first. OAuth details are in the protected-resource metadata at ${metadata}.`,
       resource_metadata: metadata,
     }),
   }

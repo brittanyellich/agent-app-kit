@@ -49,7 +49,9 @@ test('non-https links and unknown bearer error codes are refused', () => {
   assert.throws(() => protectedResourceMetadata({ ...FIXTURE, authorizationServer: 'javascript:x' }), TypeError)
   assert.throws(() => protectedResourceMetadata({ ...FIXTURE, docsUrl: 'data:x' }), TypeError)
   assert.throws(() => unauthorized(FIXTURE, { error: 'x", scope="admin' }), TypeError)
-  assert.match(unauthorized(FIXTURE, { error: 'insufficient_scope' }).headers['www-authenticate'], /error="insufficient_scope"/)
+  const scope = unauthorized(FIXTURE, { error: 'insufficient_scope' })
+  assert.equal(scope.status, 403)
+  assert.match(scope.headers['www-authenticate'], /error="insufficient_scope"/)
 })
 
 test('llms.txt keeps each config value on its own line', () => {

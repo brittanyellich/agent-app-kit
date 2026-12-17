@@ -1,0 +1,116 @@
+/* Consent screen template. Replace the tokens with your brand; keep the contrast and focus rules. */
+:root {
+  /* Warm example palette: cream page, lighter card, rust actions, navy host callout. */
+  --brand: #b8482a;
+  --brand-ink: #ffffff;
+  --ink: #2b2520;
+  --muted: #6b6157;
+  --surface: #fffdf8;
+  --page: #f6f1e7;
+  --line: #e6ddce;
+  --warn-bg: #f3d27a;
+  --warn-ink: #3d2c00;
+  --callout: #1f3f66;
+  --callout-ink: #ffffff;
+  --focus: #1f3f66;
+  --radius: 12px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: #e0795a;
+    --brand-ink: #1a1410;
+    --ink: #f1ebe2;
+    --muted: #c3b8ab;
+    --surface: #26211c;
+    --page: #1a1612;
+    --line: #463d33;
+    --warn-bg: #f3d27a;
+    --warn-ink: #3d2c00;
+    --callout: #2c4d78;
+    --callout-ink: #ffffff;
+    --focus: #9cc0f0;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--surface); padding: .5rem .75rem; }
+
+.brand {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .75rem 1rem;
+  background: var(--surface); color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  font-weight: 700; font-size: 1.15rem;
+}
+.brand-mark {
+  display: inline-grid; place-items: center;
+  width: 1.75rem; height: 1.75rem; border-radius: 6px;
+  background: var(--brand); color: var(--brand-ink);
+}
+
+.page { display: grid; place-items: start center; padding: 2rem 1rem; }
+.card {
+  width: 100%; max-width: 28rem;
+  background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1.5rem;
+}
+h1 { font-size: 1.25rem; margin: 0 0 1rem; }
+p { margin: 0 0 .75rem; }
+.muted, .note, .account { color: var(--muted); font-size: .9rem; }
+.label { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 1rem 0 .25rem; }
+
+.client-name { overflow-wrap: anywhere; font-size: 1.05rem; margin-bottom: .25rem; }
+.badge {
+  display: inline-block; white-space: nowrap;
+  font-size: .75rem; font-weight: 600;
+  padding: .1rem .5rem; border-radius: 999px;
+  background: var(--warn-bg); color: var(--warn-ink);
+}
+
+.redirect { background: var(--callout); color: var(--callout-ink); border-radius: 8px; padding: .6rem .85rem; margin: 1rem 0; }
+.redirect .label { margin-top: 0; color: inherit; opacity: .9; }
+.host { font: 600 1.1rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; margin: 0; }
+
+.permissions { margin: 0 0 1rem; padding-left: 1.25rem; }
+.permissions li { margin: .25rem 0; }
+.note { border-top: 1px solid var(--line); padding-top: .75rem; }
+
+.stack { display: grid; gap: .5rem; }
+label { font-weight: 600; }
+input[type="text"] {
+  width: 100%; font: inherit; color: inherit;
+  padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+input[aria-invalid="true"] { border-color: #c62828; }
+.error { color: #c62828; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .error { color: #ff8a80; } input[aria-invalid="true"] { border-color: #ff8a80; } }
+
+.actions { display: flex; justify-content: flex-end; gap: .75rem; margin-top: 1.25rem; }
+button {
+  font: inherit; font-weight: 600; min-height: 44px; min-width: 6rem;
+  padding: .5rem 1.25rem; border-radius: 8px; cursor: pointer;
+}
+.primary { background: var(--brand); color: var(--brand-ink); border: 1px solid var(--brand); }
+.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+@media (max-width: 30rem) {
+  .page { padding: 1rem .75rem; }
+  .card { padding: 1.25rem 1rem; }
+  .actions { flex-direction: column; }
+  .actions button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (forced-colors: active) { .badge, .redirect { border: 1px solid CanvasText; } }

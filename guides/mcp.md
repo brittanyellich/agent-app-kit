@@ -96,6 +96,8 @@ If the person later chooses **Connect my agent**, authorize that MCP client sepa
 
 ## Accept the right redirect URIs
 
+For the screen the person approves on, see [Style the OAuth consent screen](consent-screen.md).
+
 An MCP server's authorization server sends the sign-in code to a redirect URI. Each AI app registers its own through dynamic client registration (DCR). Keep DCR open to any agent client, and make the checks below do the protecting. Don't keep a list of approved app hosts: it drifts, and it shuts out new agents.
 
 ### Registration (DCR)

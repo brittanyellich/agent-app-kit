@@ -33,7 +33,7 @@ From top to bottom:
 - **The redirect host**, shown prominently. This is where the browser goes next, and it's the one fact your server has verified. Take it from the registered redirect URI your server validated, not from the query string.
 - **The signed-in account, as a handle**, so the person can catch a wrong account. If there's no handle, leave the line out. Don't fall back to the DID.
 - **Permissions**, one plain-language line per granted scope. Describe what the app can do, not the scope name.
-- **Lifetime and revoke note.** State only what your server enforces. Leave the note out if you don't know. Don't say "forever", and don't promise that access refreshes without the person.
+- **Lifetime and revoke note.** State only what your server enforces. Leave the note out if you don't know. If idle expiry restarts on each renewal, say so. Revoking can depend on the client, so name the place your server always provides. Don't say "forever", and don't promise that access refreshes without the person.
 - **Cancel and Allow.** These are two native submit buttons in one POST form. Cancel comes first in the source, so pressing Enter in the form never allows.
 
 ## Integration contract

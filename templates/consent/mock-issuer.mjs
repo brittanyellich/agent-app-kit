@@ -25,8 +25,9 @@ export const FIXTURE = {
   // Example scopes only: describe your real scopes in plain language.
   permissions: ['Read the notes you share with it', 'Create notes in spaces you choose'],
   // Example policy only: show what your server actually enforces, or nothing.
-  lifetime: 'Access lasts up to 30 days unless you disconnect sooner.',
-  revoke: 'Disconnect any time from Settings → Connected apps.',
+  // Idle time counts from the last renewal, and revoking depends on what the client offers.
+  lifetime: 'Access ends after 30 days without renewal, and after 90 days at most.',
+  revoke: 'To stop it sooner, disconnect in the app if it offers that, or in Settings → Connected apps here.',
 }
 
 // `issuer` is this server's origin. An interaction belongs to one issuer, one browser (cookie
@@ -93,7 +94,8 @@ export function createPreviewServer() {
     }
     if (req.method === 'GET' && url.pathname === '/preview') {
       const it = mock.startInteraction()
-      return res.writeHead(200, { ...headers(new URL(FIXTURE.client.redirectUris[0]).origin), 'set-cookie': `mock_interaction=${it.browser}; Path=/; HttpOnly; SameSite=Lax` })
+      return res.writeHead(200, { ...headers(new URL(FIXTURE.client.redirectUris[0]).origin), // The preview runs on plain http. A real issuer uses `__Host-` with Secure.
+        'set-cookie': `mock_interaction=${it.browser}; Path=/; HttpOnly; SameSite=Lax` })
         .end(renderConsent({ ...FIXTURE, redirectHost: new URL(FIXTURE.client.redirectUris[0]).host, client: FIXTURE.client, interaction: it.id, csrf: it.csrf }))
     }
     if (req.method === 'POST' && url.pathname === '/consent/decide') {

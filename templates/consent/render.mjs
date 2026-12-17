@@ -15,7 +15,8 @@ export function esc(value) {
 export function displayName(name, max = 60) {
   const clean = String(name ?? '').replace(CONTROL, '').replace(/\s+/g, ' ').trim()
   if (!clean) return 'An unnamed app'
-  return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
+  const chars = Array.from(clean) // by code point, so an emoji is never split
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : clean
 }
 
 // Response headers. No scripts at all. Browsers (Chromium confirmed) apply `form-action` to the

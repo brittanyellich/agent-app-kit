@@ -67,7 +67,7 @@ An MCP server's authorization server sends the sign-in code to a redirect URI. E
 ### Registration (DCR)
 
 - Accept a `redirect_uri` only if it uses `https`, or follows the loopback rule below.
-- Reject fragments, wildcards, `javascript:`, `data:` and other schemes, and plain `http` to any non-loopback host.
+- Reject fragments, wildcards, userinfo (`user:pass@`), `javascript:`, `data:` and other schemes, and plain `http` to any non-loopback host.
 - Store each URI exactly as sent, with the `client_name` (truncated and stripped of control characters).
 - Rate limit `/register` per IP address and overall.
 - Remove a registration once it has no live grant and is past a cleanup age (for example 90 days). Never remove a client that still has a live grant.

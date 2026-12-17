@@ -44,7 +44,7 @@ An agent app that works in a demo can still fail in production: it polls too har
 
 ## Diagnostics
 
-- **Log structured, redacted events.** Record the operation, a short hash of the actor DID, the Space, outcome and error code, somewhere the operator can read live. Never log tokens, delegation JWTs, cookies, enrollment codes or record bodies. Where a value helps debugging, log a short hash instead.
+- **Log structured, redacted events.** Record the operation, outcome and error code somewhere the operator can read live. Don't log raw actor DIDs or Space URIs (a Space URI embeds its owner's DID); where you need to correlate events, log a keyed digest, such as an HMAC with a secret the operator holds, instead. Never log tokens, delegation JWTs, cookies, enrollment codes or record bodies.
 
 ## Consent and least privilege
 

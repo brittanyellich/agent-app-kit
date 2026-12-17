@@ -77,11 +77,15 @@ export function createMockIssuer({ issuer, fixture = FIXTURE } = {}) {
 
 const cookieOf = (req) => (req.headers.cookie ?? '').split(/;\s*/).map((c) => c.split('=')).find(([k]) => k === 'mock_interaction')?.[1]
 
-export function createPreviewServer({ port = 8787 } = {}) {
-  const issuer = `http://127.0.0.1:${port}`
-  const mock = createMockIssuer({ issuer })
+export function createPreviewServer() {
   const css = readFileSync(new URL('./consent.css', import.meta.url))
-  return http.createServer((req, res) => {
+  // The issuer is the address actually bound, so `iss` is right even when port 0 picks one.
+  let issuer, mock
+  const server = http.createServer((req, res) => {
+    if (!mock) {
+      issuer = `http://127.0.0.1:${server.address().port}`
+      mock = createMockIssuer({ issuer })
+    }
     const url = new URL(req.url, issuer)
     if (url.pathname === '/consent.css') return res.writeHead(200, { 'content-type': 'text/css' }).end(css)
     if (req.method === 'GET' && url.pathname === '/preview/handle') {
@@ -103,6 +107,7 @@ export function createPreviewServer({ port = 8787 } = {}) {
     }
     res.writeHead(404).end()
   })
+  return server
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

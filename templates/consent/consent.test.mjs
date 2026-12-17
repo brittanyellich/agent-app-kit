@@ -144,7 +144,7 @@ test('Allow writes exactly one grant and returns a code with state and iss', () 
 })
 
 test('no-JS end to end: GET the page, submit the native Cancel form over HTTP', async () => {
-  const server = createPreviewServer({ port: 0 })
+  const server = createPreviewServer()
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const base = `http://127.0.0.1:${server.address().port}`
   try {
@@ -155,6 +155,7 @@ test('no-JS end to end: GET the page, submit the native Cancel form over HTTP', 
     const res = await fetch(base + '/consent/decide', { method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: form({ ...fields, decision: 'deny' }).toString() })
     assert.equal(res.status, 303)
     assert.equal(new URL(res.headers.get('location')).searchParams.get('error'), 'access_denied')
+    assert.equal(new URL(res.headers.get('location')).searchParams.get('iss'), base)
     assert.equal((await fetch(base + '/consent.css')).headers.get('content-type'), 'text/css')
   } finally {
     server.close()

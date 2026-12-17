@@ -67,7 +67,7 @@ Test each way a client can identify itself, and each redirect form, that you sup
 
 **Check the client side after consent.** For example, OpenCode's log (observed with OpenCode 2.3.2, December 2026; formats can change between versions) shows `mcp oauth authorization completed`, with `hasRefreshToken=true`. If your client doesn't log this, check its stored connection for a refresh credential without printing it. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
 
-**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent suggests renewal failed, though a network, issuer or clock problem can look the same. First check whether a refresh credential was stored, using the flag above. If none was stored, the grant was access-only. If one was present, check whether the client attempted a refresh and how the server answered. Then look for a failed rotation. The usual causes are:
+**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent suggests renewal failed, though a network, issuer or clock problem can look the same. First check whether a refresh credential was stored, using the flag above. If none was stored, either the grant was access-only or the client didn't keep the credential; the server's grant record tells which. If one was present, check whether the client attempted a refresh and how the server answered. Then look for a failed rotation. The usual causes are:
 
 - a rotated refresh token that wasn't saved;
 - a reused refresh token that revoked the grant, if your server revokes on reuse;
@@ -80,7 +80,7 @@ Check these in your server's grant records by grant ID and timestamp, not by tok
 
 Give your agent wording like this in the app guide or skill:
 
-> The MCP client renews access by itself. Don't request, read, store or paste tokens. If a call fails because the server needs sign-in again, retry it once. If it still fails, stop and give the person the reconnect command for this server, then wait. Never open or complete the consent page yourself, and never retry in a loop. Mention an upcoming expiry only when the server or client has reported it.
+> The MCP client renews access by itself. Don't request, read, store or paste tokens. If a call fails because the server needs sign-in again, retry it once. For a write, first read back whether it already happened. If it still fails, stop and give the person the reconnect command for this server, then wait. Never open or complete the consent page yourself, and never retry in a loop. Mention an upcoming expiry only when the server or client has reported it.
 
 **What a healthy connection looks like.** After consent, OpenCode logs `mcp oauth authorization completed` with `hasRefreshToken=true` and an `expiresIn` value (observed with OpenCode 2.3.2, December 2026). Other clients may record the same facts differently. Check only these metadata fields: whether a refresh credential exists, and the access-token lifetime. Never check the credential values.
 

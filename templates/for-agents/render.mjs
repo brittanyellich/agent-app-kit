@@ -38,6 +38,18 @@ export function safeUrl(u) {
 // RFC 6750 3.1 status for each bearer error code.
 const BEARER_STATUS = { invalid_request: 400, invalid_token: 401, insufficient_scope: 403 }
 
+const MESSAGES = {
+  invalid_request: (m) => `The request was malformed; fix it rather than signing in again. Details: ${m}.`,
+  invalid_token: (m) => `Sign in first. OAuth details are in the protected-resource metadata at ${m}.`,
+  insufficient_scope: (m) => `Signed in, but this needs more access than was granted. Scopes are listed in the protected-resource metadata at ${m}.`,
+}
+
+// RFC 8414 3.1: the well-known segment goes between the host and the issuer's path.
+export function authServerMetadataUrl(issuer) {
+  const u = new URL(safeUrl(issuer))
+  return `${u.origin}/.well-known/oauth-authorization-server${u.pathname === '/' ? '' : u.pathname}`
+}
+
 // What each status means for agents. Per app: a 403 isn't always "signed in but not allowed".
 export const DEFAULT_ERRORS = [
   { status: 401, meaning: 'not signed in, or the token expired', action: 'sign in or renew through OAuth; follow `resource_metadata` in the `WWW-Authenticate` header' },
@@ -110,7 +122,7 @@ export function unauthorized(c, { error = 'invalid_token' } = {}) {
     },
     body: JSON.stringify({
       error,
-      message: error === 'insufficient_scope' ? `Signed in, but this needs more access than was granted. Scopes are listed in the protected-resource metadata at ${metadata}.` : `Sign in first. OAuth details are in the protected-resource metadata at ${metadata}.`,
+      message: MESSAGES[error](metadata),
       resource_metadata: metadata,
     }),
   }
@@ -153,7 +165,7 @@ export function llmsTxt(c) {
 ## For agents
 
 - MCP server (Streamable HTTP): ${f.mcp}
-- Sign-in: OAuth 2.1 with PKCE (S256). Register your client with Dynamic Client Registration at the authorization server (${safeUrl(c.authorizationServer)}); its metadata is at /.well-known/oauth-authorization-server.
+- Sign-in: OAuth 2.1 with PKCE (S256). Register your client with Dynamic Client Registration at the authorization server (${safeUrl(c.authorizationServer)}); its metadata is at ${authServerMetadataUrl(c.authorizationServer)}.
 - Protected-resource metadata: ${f.metaRoot}${f.metaPath ? ` and ${f.metaPath}` : ''}
 - Scopes: ${c.scopes.map((s) => `\`${md(s.name)}\` (${md(s.what)})`).join(', ')}. Ask only for what the task needs.
 - Lifetimes: access tokens ${md(c.accessTokenLifetime)}; refresh ${md(c.refreshLifetime)}.

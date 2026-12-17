@@ -1,7 +1,7 @@
 // node --test templates/for-agents/   (Node 22+, no dependencies)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FIXTURE as TEMPLATE, TABHOARD_EXAMPLE, DEFAULT_ERRORS, assertConfigured, forAgentsBlock, llmsTxt, metadataPaths, protectedResourceMetadata, serverInstructions, unauthorized } from './render.mjs'
+import { authServerMetadataUrl, FIXTURE as TEMPLATE, TABHOARD_EXAMPLE, DEFAULT_ERRORS, assertConfigured, forAgentsBlock, llmsTxt, metadataPaths, protectedResourceMetadata, serverInstructions, unauthorized } from './render.mjs'
 
 // The template's lifetimes are placeholders; tests fill them like an app would.
 const FIXTURE = { ...TEMPLATE, accessTokenLifetime: '1 hour', refreshLifetime: '30 days without use; renewing resets it' }
@@ -111,4 +111,15 @@ test('bearer error codes map to their RFC 6750 statuses', () => {
   assert.equal(unauthorized(FIXTURE, { error: 'invalid_request' }).status, 400)
   assert.equal(unauthorized(FIXTURE).status, 401)
   assert.equal(unauthorized(FIXTURE, { error: 'insufficient_scope' }).status, 403)
+})
+
+test('authorization-server metadata URL follows RFC 8414 for issuers with a path', () => {
+  assert.equal(authServerMetadataUrl('https://notes.example'), 'https://notes.example/.well-known/oauth-authorization-server')
+  assert.equal(authServerMetadataUrl('https://auth.example/issuer'), 'https://auth.example/.well-known/oauth-authorization-server/issuer')
+  assert.ok(llmsTxt({ ...FIXTURE, authorizationServer: 'https://auth.example/issuer' }).includes('https://auth.example/.well-known/oauth-authorization-server/issuer'))
+})
+
+test('each bearer error body gives the right next step', () => {
+  assert.doesNotMatch(JSON.parse(unauthorized(FIXTURE, { error: 'invalid_request' }).body).message, /Sign in/)
+  assert.match(JSON.parse(unauthorized(FIXTURE).body).message, /Sign in/)
 })

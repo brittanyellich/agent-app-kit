@@ -54,6 +54,28 @@ Exercise the client-facing issuer separately from the downstream atproto session
 
 On a scheduled read that returns 401, attempt one silent renewal when the client has a refresh credential, then retry that read once. If renewal is unavailable or the grant is expired or revoked, report that the check could not run and invite the person to reconnect for the original permissions. Enabling refresh on the server cannot provide a missing credential to an existing client connection. Keep the last successful check and its reminders intact. Avoid treating the failed check as an empty result or announcing an old deadline as newly verified.
 
+### Under a durable policy, issue a refresh credential or fail
+
+If you promise that an agent can keep working without signing in again, an access-only grant is a broken promise. It works until the first `expires_in`, then drops. On every connector path you support, the token response must include a `refresh_token` and the `expires_in` you chose, such as 3600 for a one-hour access token. If the server can't issue both, refuse the grant with an explicit OAuth error such as `invalid_client`, `unauthorized_client` or `temporarily_unavailable`, plus an `error_description` that names the reason. Never fall back silently to an access-only grant.
+
+Test each registration path you support, with a disposable account:
+
+- **DCR:** register, consent, exchange the code, and check that the response has a `refresh_token` and the expected `expires_in`.
+- **Client ID metadata documents (CIMD):** repeat with a client identified by its metadata URL.
+- **Loopback:** repeat with a `http://127.0.0.1:<port>` client.
+- **Unsupported paths:** a registration type you don't support, or a missing server setting such as an absent signing key or refresh lifetime, must fail with an explicit error at registration or authorize. It must never issue an access-only token.
+
+**Check the client side after consent.** For example, OpenCode's log should show `mcp oauth authorization completed`, with `hasRefreshToken=true`. Record only that flag, the `expires_in` value and HTTP status codes. Never log, print or paste a token, code, client secret or key, even partly.
+
+**When a connector drops, compare the drop time with `expires_in`.** A drop at about one access-token lifetime after consent usually means no refresh credential was stored. Check the flag above. If a refresh credential was present, look for a failed rotation instead. The usual causes are:
+
+- a rotated refresh token that wasn't saved;
+- a reused refresh token that revoked the grant;
+- a failed conditional write;
+- a revoke or disconnect by the person or the upstream issuer.
+
+Check these in your server's grant records by grant ID and timestamp, not by token value.
+
 ### When the website needs a login
 
 A public read-only page can load public records without creating a session. For a website with personal or write actions, start atproto OAuth when the person chooses **Sign in**. On callback, verify the DID, store the downstream session on the server, and give the browser an opaque cookie tied to that account. Request the scopes needed by the website's own actions. Publish the browser session's idle and absolute deadlines and the effect of signing out.

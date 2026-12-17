@@ -18,14 +18,28 @@ export function displayName(name, max = 60) {
   return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
 }
 
-export const HEADERS = {
-  'content-type': 'text/html; charset=utf-8',
-  'cache-control': 'no-store',
-  // No scripts at all; forms may only post back to this origin.
-  'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
+// Response headers. No scripts at all. Browsers (Chromium confirmed) apply `form-action` to the
+// redirect after a form post too, so list where the decision may land:
+//   consent screen: headers(origin of the validated redirect URI)
+//   handle screen:  headers('https:'), because the PDS origin isn't known until the handle resolves
+//   error pages:    headers()
+export function headers(formTarget = '') {
+  let target = ''
+  if (formTarget === 'https:') target = ' https:'
+  else if (formTarget) {
+    const u = new URL(formTarget)
+    if (!['https:', 'http:'].includes(u.protocol) || u.origin !== formTarget) throw new Error('form target must be an origin')
+    target = ` ${u.origin}`
+  }
+  return {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': `default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'${target}; frame-ancestors 'none'; base-uri 'none'`,
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+  }
 }
+export const HEADERS = headers()
 
 function shell({ brand, title, body, stylesheet = '/consent.css' }) {
   return `<!doctype html>
@@ -81,7 +95,8 @@ ${error ? `<p id="handle-error" class="error" role="alert">${esc(error)}</p>` : 
 //   interaction, csrf                    bound to this browser and this issuer
 export function renderConsent({ brand, client, redirectHost, account, permissions, lifetime = null, revoke = null, interaction, csrf, action = '/consent/decide' }) {
   const name = displayName(client?.name)
-  const who = account?.handle ? `@${account.handle}` : account?.did
+  // Handle only: a DID means nothing to most people. Without one, say nothing rather than guess.
+  const who = account?.handle ? `@${account.handle}` : ''
   const note = [lifetime, revoke].filter(Boolean)
   return shell({
     brand,

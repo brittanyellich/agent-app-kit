@@ -7,7 +7,7 @@
 import http from 'node:http'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { HEADERS, renderConsent, renderHandleEntry } from './render.mjs'
+import { HEADERS, esc, headers, renderConsent, renderHandleEntry } from './render.mjs'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 // Compares byte lengths, not string lengths: timingSafeEqual throws on unequal buffers.
@@ -89,11 +89,11 @@ export function createPreviewServer() {
     const url = new URL(req.url, issuer)
     if (url.pathname === '/consent.css') return res.writeHead(200, { 'content-type': 'text/css' }).end(css)
     if (req.method === 'GET' && url.pathname === '/preview/handle') {
-      return res.writeHead(200, HEADERS).end(renderHandleEntry({ brand: FIXTURE.brand, interaction: 'preview', csrf: 'preview', error: url.searchParams.get('error') ?? '' }))
+      return res.writeHead(200, headers('https:')).end(renderHandleEntry({ brand: FIXTURE.brand, interaction: 'preview', csrf: 'preview', error: url.searchParams.get('error') ?? '' }))
     }
     if (req.method === 'GET' && url.pathname === '/preview') {
       const it = mock.startInteraction()
-      return res.writeHead(200, { ...HEADERS, 'set-cookie': `mock_interaction=${it.browser}; Path=/; HttpOnly; SameSite=Lax` })
+      return res.writeHead(200, { ...headers(new URL(FIXTURE.client.redirectUris[0]).origin), 'set-cookie': `mock_interaction=${it.browser}; Path=/; HttpOnly; SameSite=Lax` })
         .end(renderConsent({ ...FIXTURE, redirectHost: new URL(FIXTURE.client.redirectUris[0]).host, client: FIXTURE.client, interaction: it.id, csrf: it.csrf }))
     }
     if (req.method === 'POST' && url.pathname === '/consent/decide') {
@@ -101,7 +101,7 @@ export function createPreviewServer() {
       req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy() })
       req.on('end', () => {
         const out = mock.decide({ cookie: cookieOf(req), form: new URLSearchParams(body) })
-        res.writeHead(out.status, out.headers ?? { 'content-type': 'text/plain; charset=utf-8' }).end(out.body ?? '')
+        res.writeHead(out.status, out.headers ?? HEADERS).end(out.body ? `<!doctype html><title>Stopped</title><p>${esc(out.body)}</p>` : '')
       })
       return
     }

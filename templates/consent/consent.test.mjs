@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { HEADERS, displayName, esc, renderConsent, renderHandleEntry } from './render.mjs'
+import { HEADERS, headers, displayName, esc, renderConsent, renderHandleEntry } from './render.mjs'
 import { FIXTURE, createMockIssuer, createPreviewServer } from './mock-issuer.mjs'
 
 const css = readFileSync(new URL('./consent.css', import.meta.url), 'utf8')
@@ -21,6 +21,16 @@ test('no JavaScript: no script, inline handlers or javascript: URLs, and CSP for
   assert.doesNotMatch(HEADERS['content-security-policy'], /script-src/)
   assert.match(HEADERS['content-security-policy'], /form-action 'self'/)
   assert.match(HEADERS['content-security-policy'], /frame-ancestors 'none'/)
+  // The post-decision redirect must be allowed by form-action, or Chromium blocks it.
+  assert.match(headers('https://client.example')['content-security-policy'], /form-action 'self' https:\/\/client\.example;/)
+  assert.match(headers('https:')['content-security-policy'], /form-action 'self' https:;/)
+  assert.throws(() => headers('https://a.example; script-src *'))
+  assert.throws(() => headers('javascript:alert(1)'))
+})
+
+test('account shows the handle only, never a DID fallback', () => {
+  assert.doesNotMatch(view({ account: { did: 'did:example:agent' } }), /did:example|Signed in as/)
+  assert.match(view(), /Signed in as <strong>@agent\.example\.com/)
 })
 
 test('hostile client names are escaped, stripped of bidi controls, truncated and labelled unverified', () => {

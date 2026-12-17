@@ -31,7 +31,7 @@ From top to bottom:
 - **Your brand header**, kept small. It shows whose server is asking.
 - **The client's name, with an "Unverified app" badge.** The client chose its name at registration, and nothing checked it. The template strips control and bidi characters, cuts the name to 60 characters and escapes it. A one-line note says the name is self-asserted.
 - **The redirect host**, shown prominently. This is where the browser goes next, and it's the one fact your server has verified. Take it from the registered redirect URI your server validated, not from the query string.
-- **The signed-in account**, so the person can catch a wrong account.
+- **The signed-in account, as a handle**, so the person can catch a wrong account. If there's no handle, leave the line out. Don't fall back to the DID.
 - **Permissions**, one plain-language line per granted scope. Describe what the app can do, not the scope name.
 - **Lifetime and revoke note.** State only what your server enforces. Leave the note out if you don't know. Don't say "forever", and don't promise that access refreshes without the person.
 - **Cancel and Allow.** These are two native submit buttons in one POST form. Cancel comes first in the source, so pressing Enter in the form never allows.
@@ -54,7 +54,15 @@ On `POST` of the decision:
 4. **Cancel**, or any value other than `allow`: write no grant and issue no code. Redirect to the validated redirect URI with `error=access_denied`, `state` and `iss`.
 5. **Allow**: issue the code, then redirect with `code`, `state` and `iss`. Grant lifetimes and refresh behavior are set by your token endpoint ([session lifetimes](mcp.md#choose-oauth-session-lifetimes)), not by this page.
 
-Send the headers in `HEADERS`: `no-store`, and a CSP with no scripts, `form-action 'self'` and `frame-ancestors 'none'`.
+Send `headers()` from `render.mjs` on every page, error pages included: `no-store`, and a CSP with no scripts and `frame-ancestors 'none'`.
+
+Browsers apply `form-action` to the redirect that follows a form post, not just to the post itself. With `form-action 'self'` alone, Chrome blocks the 303 back to the app, and nothing happens when the person clicks. So:
+
+- **Consent screen:** `headers(<origin of the validated redirect URI>)`. This adds that one origin to `form-action`.
+- **Handle screen:** `headers('https:')`. You can't know the PDS origin until the handle resolves.
+- **Error pages:** `headers()`.
+
+We confirmed this in Chrome with JavaScript turned off. Check Firefox and Safari on your own deployment.
 
 ## Mock preview vs real wiring
 

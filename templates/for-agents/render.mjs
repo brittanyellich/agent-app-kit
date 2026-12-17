@@ -98,6 +98,11 @@ export function assertConfigured(c) {
   if (r?.dcr === true) safeUrl(r.endpoint)
   else if (!(r?.dcr === false && typeof r.how === 'string' && r.how)) throw new TypeError('registration must be { dcr: true, endpoint } or { dcr: false, how }')
   const text = (v) => typeof v === 'string' && v.trim() !== ''
+  for (const k of ['name', 'purpose']) if (!text(c[k])) throw new TypeError(`${k} must be text`)
+  if (!text(c.firstCall?.tool) || !text(c.firstCall?.why)) throw new TypeError('firstCall needs tool and why')
+  if (!Array.isArray(c.scopes) || !c.scopes.length || c.scopes.some((s) => !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(s?.name ?? '') || !text(s.what))) throw new TypeError('scopes need a scope-token name and what')
+  if (c.limits != null && !text(c.limits)) throw new TypeError('limits must be text or null')
+  if (c.registration?.dcr === false && !text(c.registration.how)) throw new TypeError('registration.how must be text')
   if (!text(c.accessTokenLifetime)) throw new TypeError('accessTokenLifetime must be text')
   if (c.refresh !== null && !text(c.refresh)) throw new TypeError('refresh must be text, or null when no refresh token is issued')
   checkErrors(c.errors ?? DEFAULT_ERRORS)

@@ -181,7 +181,7 @@ test('the unknown-query rule appears only when the app says it is tested; extra 
 })
 
 test('lifetimes and error rows must be real text', () => {
-  for (const bad of [{ accessTokenLifetime: '' }, { accessTokenLifetime: 3600 }, { refresh: '' }, { refresh: undefined }, { errors: [{ status: 403, meaning: 'x' }] }, { errors: [{ status: 403, meaning: ' ', action: 'y' }] }]) {
+  for (const bad of [{ name: '' }, { purpose: undefined }, { firstCall: { tool: 'whoami' } }, { scopes: [] }, { scopes: [{ name: 'a b', what: 'x' }] }, { scopes: [{ name: 'a', what: '' }] }, { limits: '' }, { accessTokenLifetime: '' }, { accessTokenLifetime: 3600 }, { refresh: '' }, { refresh: undefined }, { errors: [{ status: 403, meaning: 'x' }] }, { errors: [{ status: 403, meaning: ' ', action: 'y' }] }]) {
     assert.throws(() => llmsTxt({ ...FIXTURE, ...bad }), TypeError, JSON.stringify(bad))
   }
 })

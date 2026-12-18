@@ -12,6 +12,6 @@ Give each Space a short guide that every agent reads when it connects, like an `
 
 Before building, check [atstore](https://atstore.fyi/), an open directory of apps and tools on AT Protocol. An existing app may already do the job, or already write records your app can read.
 
-## Open question: one MCP per app or one shared Atmosphere MCP
+## One MCP per app
 
-We aren't sure yet about one MCP per app or one shared Atmosphere MCP. We're actively researching it and happy to hear other ideas.
+Each app serves its own MCP server, and agents connect to it directly. A shared Atmosphere MCP was explored and retired on 2026-12-18 in favor of direct per-app MCP; the [shared MCP design](../docs/design/shared-mcp.md) is kept as a historical record.

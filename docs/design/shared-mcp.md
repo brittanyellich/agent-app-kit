@@ -1,6 +1,6 @@
 # Design: a shared Atmosphere MCP
 
-Status: proposal, revision 2 (after the Projects review, plus the two-mode identity model). No code yet. First target: Crate Projects.
+Status: **retired 2026-12-18**, replaced by direct per-app MCP: connect an agent to each app's own MCP server (for Projects, `https://project.crate.social/mcp`). The shared Atmosphere MCP is not offered as a service. This doc is kept as a historical record of the proposal (revision 2, after the Projects review, plus the two-mode identity model); nothing below is a current setup direction.
 
 ## Goal
 
@@ -353,7 +353,7 @@ Projects has no agent session, so on each call the agent lends it read access to
 
 The action path never uses Projects' OAuth server, so Projects' MCP client allowlist doesn't apply. There are two client identities:
 
-- **Local native prototype (now).** A stdio MCP on the person's machine. Public client, `client_id` `https://agentapps.at/atmosphere-mcp/client-metadata.json`, `application_type: native`, `token_endpoint_auth_method: none`, DPoP, loopback redirect `http://127.0.0.1/callback`. Scope:
+- **Local native prototype (historical, retired).** A stdio MCP on the person's machine. Public client, `client_id` `https://agentapps.at/atmosphere-mcp/client-metadata.json` (not a live client to register against), `application_type: native`, `token_endpoint_auth_method: none`, DPoP, loopback redirect `http://127.0.0.1/callback`. Scope:
   `atproto space:social.crate.projects.boardSpace?authority=*&collection=social.crate.projects.event&action=read&action=create rpc:*?aud=did:web:project.crate.social%23crate_projects`
 - **Hosted service (later).** The confidential `private_key_jwt` client in section 5, under a separate `client_id` with its own `jwks_uri`, so no session changes auth method.
 

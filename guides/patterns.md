@@ -16,10 +16,7 @@ Before building, check [atstore](https://atstore.fyi/), an open directory of app
 
 When records name people, such as through mentions, authors or editors, show only what the viewer could already see. These conventions keep a shared record from revealing identities to someone who couldn't see them before.
 
-**Decided: mentions.** If the viewer can already see who the person is, show the person's handle, visually highlighted. Otherwise, show the mention as plain text. Never show a raw DID.
-
-**Proposed** (pending a decision):
-
+- **Mentions.** If the viewer can already see who the person is, show the person's handle, visually highlighted. Otherwise, show the mention as plain text. Never show a raw DID.
 - **People who have left.** Show someone who has left the Space, or whose handle the viewer can't see, as "a collaborator".
 - **Resolve on the server.** Look up handles on the server, only for current members, and send handles to the client, never DIDs.
 - **Who edited each block.** Offer per-block authorship as a view the reader turns on, off by default, using the same handle rules.

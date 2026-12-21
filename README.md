@@ -40,6 +40,7 @@ For example, “save a book” could mean a [public reading list](guides/public-
 | Check suggested patterns and open design questions | [Suggested patterns and open questions](guides/patterns.md) |
 | Find schemas, inspect live records, or choose a sync tool | [Find AT Protocol tools](guides/atproto-tools.md) |
 | Give an agent a tool and authorize a write | [Connect through MCP](guides/mcp.md) |
+| Onboard one agent hire to a Field Notes vault and remove it | [Onboard an agent hire](guides/onboard-an-agent-hire.md) |
 | Accept any agent client's redirect URI safely (open DCR) | [Accept the right redirect URIs](guides/mcp.md#accept-the-right-redirect-uris) |
 | Keep an app or agent connected across token expiry and restarts | [Choose OAuth session lifetimes](guides/mcp.md#choose-oauth-session-lifetimes) |
 | Style an honest, accessible OAuth consent screen (no JS) | [Style the OAuth consent screen](guides/consent-screen.md) |

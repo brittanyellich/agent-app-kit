@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -275,6 +275,30 @@ ${step('custom-domain', '4. Custom domain · optional', verified ? customDomain(
 </main><script src="/clipboard.js" defer></script></html>`
 }
 
+// Return states are single-use 32-byte hex. Records are keyed by a hash of the state, so
+// lookups never compare the secret itself; expired records are dropped when seen.
+const stateKey = (state) => typeof state === 'string' && /^[0-9a-f]{64}$/.test(state)
+  ? createHash('sha256').update(state).digest('hex') : undefined
+
+function issueState(records, record) {
+  for (const [key, entry] of records) if (entry.expires < Date.now()) records.delete(key)
+  if (records.size >= 64) records.delete(records.keys().next().value)
+  const state = randomBytes(32).toString('hex')
+  records.set(stateKey(state), { ...record, expires: Date.now() + 60 * 60 * 1000 })
+  return state
+}
+
+function findState(records, state) {
+  const key = stateKey(state)
+  const record = key && records.get(key)
+  if (!record) return {}
+  if (record.expires < Date.now()) {
+    records.delete(key)
+    return {}
+  }
+  return { key, record }
+}
+
 export async function start({ port = 0, discover = discoverPds, verify = verifyBinding, launcher = bindingLauncher(), plan, check = checkHandle } = {}) {
   let origin
   const formToken = randomBytes(32).toString('hex')
@@ -314,20 +338,22 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
           profile.plan, profile.provisioned, profile.activeStep, profile.customHandle, profile.challenge))
     }
     if (req.method === 'GET' && url.pathname === '/binding-complete') {
-      const handoff = bindingReturns.get(url.searchParams.get('state'))
-      if (!handoff || handoff.expires < Date.now()) return res.writeHead(400).end('This binding return expired. Check the binding again.')
+      const expired = () => res.writeHead(400).end('This binding return expired. Check the binding again.')
+      const { key, record: handoff } = findState(bindingReturns, url.searchParams.get('state'))
+      if (!handoff) return expired()
       const { agent, principal } = handoff
       const outcome = await verify(agent, principal).catch(() => unavailable)
+      // Verification yields, so another callback or a profile reset may have won.
+      if (handoff.expires < Date.now() || !bindingReturns.delete(key)) return expired()
       const discovery = await discover().catch(() => null)
       return res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'})
         .end(render(discovery, outcome, true, formToken, agent, principal))
     }
     if (req.method === 'GET' && url.pathname === '/provisioned') {
-      const state = url.searchParams.get('state')
-      const handoff = handoffs.get(state)
+      const { key, record: handoff } = findState(handoffs, url.searchParams.get('state'))
       const agent = url.searchParams.get('agent')
       const owner = url.searchParams.get('owner')
-      if (!handoff || handoff.profileId !== profile.id || handoff.expires < Date.now() || !plcDid(agent) || !identifier(owner) || agent === owner) {
+      if (!handoff || handoff.profileId !== profile.id || !plcDid(agent) || !identifier(owner) || agent === owner) {
         return res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('This signup handoff is invalid or expired. Check the new agent DID manually.')
       }
       const outcome = await verify(handoff.handle, handoff.principal).catch(() => unavailable)
@@ -335,10 +361,10 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
         return res.writeHead(409, { 'Content-Type': 'text/plain; charset=utf-8' }).end('The returned identities could not be confirmed. Check the binding manually.')
       }
       // Verification yields, so another callback or a profile reset may have won.
-      if (handoff.expires < Date.now() || profiles.get(profile.id) !== profile || !handoffs.delete(state)) {
+      if (handoff.expires < Date.now() || profiles.get(profile.id) !== profile || !handoffs.delete(key)) {
         return res.writeHead(400).end('This signup handoff is invalid or expired. Check the new agent DID manually.')
       }
-      Object.assign(profile, { agent, principal: owner, plan: handoff.plan, attempted: true, provisioned: true })
+      Object.assign(profile, { agent: outcome.agentDid, principal: outcome.principalDid, plan: handoff.plan, attempted: true, provisioned: true })
       return page(outcome)
     }
     const continuing = req.method === 'POST' && req.url === '/continue'
@@ -373,7 +399,7 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
       if (clearing) {
         profiles.delete(profile.id)
         for (const records of [handoffs, bindingReturns]) {
-          for (const [state, handoff] of records) if (handoff.profileId === profile.id) records.delete(state)
+          for (const [key, handoff] of records) if (handoff.profileId === profile.id) records.delete(key)
         }
         res.setHeader('Set-Cookie', `${cookieName}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`)
         return res.writeHead(303, { Location: '/?fresh=1' }).end()
@@ -427,9 +453,7 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
         principal = currentPlan.principal
         Object.assign(profile, { plan: currentPlan, agent, principal, attempted: false, provisioned: false, activeStep: undefined, customHandle: undefined, challenge: undefined })
         if (currentPlan.status === 'available') {
-          const state = randomBytes(32).toString('hex')
-          if (handoffs.size >= 64) handoffs.delete(handoffs.keys().next().value)
-          handoffs.set(state, { handle: agent, principal, plan: currentPlan, profileId: profile.id, expires: Date.now() + 60 * 60 * 1000 })
+          const state = issueState(handoffs, { handle: agent, principal, plan: currentPlan, profileId: profile.id })
           const handoff = new URL(currentPlan.signInUrl)
           handoff.searchParams.set('returnPort', String(app.address().port))
           handoff.searchParams.set('state', state)
@@ -449,9 +473,7 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
               .end('Binding evidence changed. Return to the setup page and check the binding again.')
           }
           try {
-            const state = randomBytes(32).toString('hex')
-            if (bindingReturns.size >= 64) bindingReturns.delete(bindingReturns.keys().next().value)
-            bindingReturns.set(state, { agent: outcome.agentDid, principal: outcome.principalDid, plan: profile.plan, profileId: profile.id, expires: Date.now() + 60 * 60 * 1000 })
+            const state = issueState(bindingReturns, { agent: outcome.agentDid, principal: outcome.principalDid, plan: profile.plan, profileId: profile.id })
             const helperOrigin = await launcher.open(outcome.agentDid, outcome.principalDid, origin + '/binding-complete?state=' + state)
             return res.writeHead(303, { Location: helperOrigin + '/' }).end()
           } catch {

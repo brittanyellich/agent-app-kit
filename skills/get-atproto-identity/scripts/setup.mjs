@@ -281,7 +281,7 @@ const stateKey = (state) => typeof state === 'string' && /^[0-9a-f]{64}$/.test(s
   ? createHash('sha256').update(state).digest('hex') : undefined
 
 function issueState(records, record) {
-  for (const [key, entry] of records) if (entry.expires < Date.now()) records.delete(key)
+  for (const [key, entry] of records) if (entry.expires <= Date.now()) records.delete(key)
   if (records.size >= 64) records.delete(records.keys().next().value)
   const state = randomBytes(32).toString('hex')
   records.set(stateKey(state), { ...record, expires: Date.now() + 60 * 60 * 1000 })
@@ -292,7 +292,7 @@ function findState(records, state) {
   const key = stateKey(state)
   const record = key && records.get(key)
   if (!record) return {}
-  if (record.expires < Date.now()) {
+  if (record.expires <= Date.now()) {
     records.delete(key)
     return {}
   }
@@ -344,7 +344,7 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
       const { agent, principal } = handoff
       const outcome = await verify(agent, principal).catch(() => unavailable)
       // Verification yields, so another callback or a profile reset may have won.
-      if (handoff.expires < Date.now() || !bindingReturns.delete(key)) return expired()
+      if (handoff.expires <= Date.now() || !bindingReturns.delete(key)) return expired()
       const discovery = await discover().catch(() => null)
       return res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'})
         .end(render(discovery, outcome, true, formToken, agent, principal))
@@ -361,7 +361,7 @@ export async function start({ port = 0, discover = discoverPds, verify = verifyB
         return res.writeHead(409, { 'Content-Type': 'text/plain; charset=utf-8' }).end('The returned identities could not be confirmed. Check the binding manually.')
       }
       // Verification yields, so another callback or a profile reset may have won.
-      if (handoff.expires < Date.now() || profiles.get(profile.id) !== profile || !handoffs.delete(key)) {
+      if (handoff.expires <= Date.now() || profiles.get(profile.id) !== profile || !handoffs.delete(key)) {
         return res.writeHead(400).end('This signup handoff is invalid or expired. Check the new agent DID manually.')
       }
       Object.assign(profile, { agent: outcome.agentDid, principal: outcome.principalDid, plan: handoff.plan, attempted: true, provisioned: true })

@@ -40,7 +40,7 @@ The connection can reach every vault the agent belongs to. Write tools appear on
 
 ## 5. Turn on the chat check
 
-Install the [fieldnotes-chat-check](../skills/fieldnotes-chat-check/SKILL.md) skill on the agent's host. Approve and create the schedule described there: one run every 10 minutes. The schedule needs a person's approval.
+Install the [fieldnotes-chat-check](../skills/fieldnotes-chat-check/SKILL.md) skill on the agent's host. Approve and create the schedule described there: one run every 10 minutes. Its prompt names the vault URIs and the **allowed authors** (DIDs) the agent may answer. Messages from anyone else are reported, never answered. The schedule needs a person's approval.
 
 ## 6. Test it
 
@@ -57,6 +57,7 @@ Remove membership first, then revoke:
 2. Remove its DID from any shared crate.
 3. Delete the chat-check schedule.
 4. In the agent's browser profile, open `https://fieldnotes.ink/agent` and **Disconnect**.
-5. On the PDS, revoke the agent's sessions from its account security page. If you're retiring it, deactivate the account.
+5. On the PDS, revoke the agent's sessions from its account security page.
+6. If you're retiring it, delete its chat-check state file, rotate or remove its stored password, and deactivate the account.
 
 A run that is still in progress fails with an authorization or membership error and stops. The skill never retries or reconnects.

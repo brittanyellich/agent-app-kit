@@ -294,3 +294,53 @@ test('private Space test keeps the code out of the agent request and checks it l
   const changed = await submit('/verify', { agent: another, principal }).then((res) => res.text())
   assert.doesNotMatch(changed, /You’re done!|cedar-/)
 })
+
+test('binding returns are single-use, well-formed and expire', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const opened = []
+  const verified = []
+  const evidence = {
+    declaration: 'missing', endorsement: 'verified',
+    agentDid: 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', principalDid: 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb',
+  }
+  const { app, origin } = await start({
+    launcher: { open: async (...pair) => { opened.push(pair[2]); return 'http://127.0.0.1:18767' }, close() {} },
+    discover: async () => null,
+    verify: async (...pair) => { verified.push(pair); return evidence },
+  })
+  t.after(async () => { app.close(); await once(app, 'close') })
+  const formToken = (await fetch(origin).then((res) => res.text())).match(/name="formToken" value="([^"]+)"/)[1]
+  const issue = async () => {
+    const res = await fetch(origin + '/continue', {
+      method: 'POST', headers: { origin }, redirect: 'manual',
+      body: new URLSearchParams({
+        formToken, agent: 'agent.fixture.invalid', principal: 'did:plc:fixtureowner',
+        agentDid: evidence.agentDid, principalDid: evidence.principalDid,
+      }),
+    })
+    assert.equal(res.status, 303)
+    return new URL(opened.at(-1))
+  }
+  const visit = (url) => fetch(url).then((res) => res.status)
+  const first = await issue()
+  const state = first.searchParams.get('state')
+  assert.match(state, /^[0-9a-f]{64}$/)
+  const before = verified.length
+  for (const bad of ['', 'wrong', state.toUpperCase(), state + '0', state.slice(1), 'f'.repeat(64)]) {
+    assert.equal(await visit(origin + '/binding-complete?state=' + bad), 400)
+  }
+  assert.equal(verified.length, before)
+  assert.equal(await visit(first), 200)
+  assert.deepEqual(verified.at(-1), [evidence.agentDid, evidence.principalDid])
+  assert.equal(await visit(first), 400)
+
+  const raced = await issue()
+  assert.deepEqual((await Promise.all([visit(raced), visit(raced)])).sort(), [200, 400])
+
+  const stale = await issue()
+  const issued = Date.now()
+  t.mock.timers.setTime(issued + 60 * 60 * 1000 + 1)
+  assert.equal(await visit(stale), 400)
+  t.mock.timers.setTime(issued)
+  assert.equal(await visit(stale), 400)
+})
